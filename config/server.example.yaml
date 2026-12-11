@@ -10,14 +10,14 @@ settings:
   capture:
     directory: Inbox
     timezone: UTC
-    filename: "{date} {time} {title}.md"
-    alternate_filename: "{title}.md"
+    filename: '{date} {time} {title}.md'
+    alternate_filename: '{title}.md'
   limits:
     note_bytes: 1048576
     read_page_bytes: 16384
 policy:
   version: 1
-  read: ["*"]
+  read: ['*']
   write: []
   deny: []
   deny_write_names: [AGENTS.md, CLAUDE.md, _AI_INSTRUCTIONS.md]
