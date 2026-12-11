@@ -35,7 +35,9 @@ test("OAuth requires the configured owner, issuer, resource, expiry and scopes",
     oauth.metadataPath,
     "/.well-known/oauth-protected-resource/obsidian",
   );
-  assert.equal((await oauth.verify(await sign())).scope, "read");
+  const readGrant = await oauth.verify(await sign());
+  assert.equal(readGrant.scope, "read");
+  assert.equal(readGrant.client, "fixture");
   assert.equal(
     (await oauth.verify(await sign({ scope: "obsidian.read obsidian.write" })))
       .scope,

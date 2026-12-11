@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026.12.11-rev.10 — One vault, many OAuth agents
+
+- Shared HTTP vaults map each OAuth `client_id` to its own inbox tag via `capture.agents`.
+- ChatGPT and Gemini can share one vault without stamping each other's agent label.
+- Local stdio connections still use `capture.agent` in their own config.
+
 ## 2026.12.11-rev.9 — HTTP behind a TLS proxy
 
 - OAuth HTTP can run without TLS files when a reverse proxy or tunnel already terminates HTTPS. Set both `TLS_CERT_FILE` and `TLS_KEY_FILE` for direct HTTPS.

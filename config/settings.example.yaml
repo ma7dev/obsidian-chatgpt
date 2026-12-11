@@ -6,8 +6,12 @@ capture:
   # Supported placeholders: {date} = YYYY-MM-DD, {time} = HHmm, {title}, optional {agent}.
   # Set agent per connection when several apps share one inbox.
   # agent: chatgpt
-  filename: '{date} {time} {title}.md'
-  alternate_filename: '{title}.md'
+  # For one OAuth vault shared by several apps:
+  # agents:
+  #   chatgpt-obsidian: chatgpt
+  #   gemini-obsidian-trial: gemini
+  filename: "{date} {time} {title}.md"
+  alternate_filename: "{title}.md"
 limits:
   note_bytes: 1048576
   read_page_bytes: 16384

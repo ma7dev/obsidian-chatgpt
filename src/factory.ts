@@ -35,7 +35,7 @@ import { SEARCH_MODES, findNotes, similarNotes } from "./ranked-search.js";
 import { backgroundBuild, semanticFor } from "./semantic.js";
 import { VAULT_TOOLS, resolveFeatures } from "./features.js";
 import { indexNotes } from "./note-index.js";
-import { permissionSettings } from "./settings.js";
+import { permissionSettings, captureAgent } from "./settings.js";
 import {
   dailyNote,
   listTemplates,
@@ -80,6 +80,7 @@ export function createServer(
   chat?: string,
   readOnlyAccess = false,
   confirmationUrl?: string,
+  clientId?: string,
 ) {
   if (!process.env.VAULT_PATH || !process.env.PLUGIN_JOURNAL_PATH)
     throw Error("VAULT_PATH and PLUGIN_JOURNAL_PATH are required");
@@ -87,11 +88,19 @@ export function createServer(
   const journal = path.resolve(process.env.PLUGIN_JOURNAL_PATH);
   if (journal === root || journal.startsWith(root + path.sep))
     throw Error("Journal must be outside vault");
-  const vault = new Vault(
+  const base = new Vault(
     root,
     journal,
     loadPolicy(process.env.POLICY_PATH, root),
   );
+  const agent = captureAgent(base.settings, clientId);
+  const vault =
+    agent === base.settings.capture.agent
+      ? base
+      : new Vault(root, journal, base.policy, {
+          ...base.settings,
+          capture: { ...base.settings.capture, agent },
+        });
   const notifyOwner = ownerNotifier(process.env);
   const features = resolveFeatures(vault.settings);
   const semantic = semanticFor(journal, features.semantic);

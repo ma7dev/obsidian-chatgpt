@@ -62,3 +62,21 @@ test("Capture filenames can stamp a configured agent label", () => {
     ),
   );
 });
+import { captureAgent, parseSettings } from "../dist/settings.js";
+test("OAuth client ids map to their own agent tags on a shared vault", () => {
+  const settings = parseSettings({
+    capture: {
+      directory: "00 inbox",
+      filename: "{date} {time} ({agent}) {title}.md",
+      alternate_filename: "({agent}) {title}.md",
+      agents: {
+        "gemini-obsidian-trial": "gemini",
+        "chatgpt-obsidian": "chatgpt",
+      },
+    },
+  });
+  assert.equal(captureAgent(settings, "chatgpt-obsidian"), "chatgpt");
+  assert.equal(captureAgent(settings, "gemini-obsidian-trial"), "gemini");
+  assert.equal(captureAgent(settings, "unknown-client"), undefined);
+  assert.equal(captureAgent(settings), undefined);
+});

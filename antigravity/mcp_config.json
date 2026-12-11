@@ -4,7 +4,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@ma7dev/obsidian-mcp@2026.12.11-rev.9",
+        "@ma7dev/obsidian-mcp@2026.12.11-rev.10",
         "serve",
         "--transport",
         "stdio"

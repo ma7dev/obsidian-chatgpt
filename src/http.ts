@@ -186,6 +186,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
           conversationIdentity(body.params?._meta),
           grant.scope === "read",
           approvalPage?.url,
+          grant.client,
         ),
       {
         legacy: "reject",

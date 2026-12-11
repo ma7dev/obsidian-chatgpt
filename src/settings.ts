@@ -49,14 +49,17 @@ const schema = z
         filename: template.default("{date} {time} {title}.md"),
         alternate_filename: template.default("{title}.md"),
         agent: agentName.optional(),
+        /** OAuth client_id → short agent tag for a shared HTTP vault. */
+        agents: z.record(z.string().min(1).max(128), agentName).optional(),
       })
       .strict()
       .superRefine((capture, ctx) => {
+        const mapped = capture.agents && Object.keys(capture.agents).length > 0;
         for (const key of ["filename", "alternate_filename"] as const)
-          if (capture[key].includes("{agent}") && !capture.agent)
+          if (capture[key].includes("{agent}") && !capture.agent && !mapped)
             ctx.addIssue({
               code: "custom",
-              message: `${key} uses {agent}, so capture.agent is required`,
+              message: `${key} uses {agent}; set capture.agent or capture.agents`,
               path: ["agent"],
             });
       })
@@ -128,6 +131,19 @@ export type Settings = z.infer<typeof schema>;
 export function permissionSettings(settings: Settings) {
   const { features: _features, ...rest } = settings;
   return rest;
+}
+/** Resolve the agent tag for this connection (stdio default or OAuth client map). */
+export function captureAgent(
+  settings: Settings,
+  clientId?: string,
+): string | undefined {
+  const mapped = settings.capture.agents;
+  if (mapped && Object.keys(mapped).length > 0) {
+    if (clientId && mapped[clientId]) return mapped[clientId];
+    // Shared HTTP vault: only mapped OAuth clients get a tag.
+    if (clientId) return undefined;
+  }
+  return settings.capture.agent;
 }
 export function parseSettings(value: unknown): Settings {
   return schema.parse(value);

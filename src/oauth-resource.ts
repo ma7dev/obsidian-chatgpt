@@ -91,6 +91,7 @@ export function configureOAuth(
             : ("read" as const),
           expiresAt: payload.exp! * 1000,
           identity: JSON.stringify([issuer.href, owner, client]),
+          client,
         };
       } catch {
         return undefined;
