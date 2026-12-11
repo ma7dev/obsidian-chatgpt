@@ -12,31 +12,61 @@ test("HTTPS MCP requires modern framing and an OAuth token for this vault", asyn
   const policy = join(dir, "policy.yaml");
   await mkdir(vault);
   await writeFile(join(vault, "Example.md"), "Synthetic note");
-  await writeFile(policy, 'version: 1\nread: ["*"]\nwrite: ["*"]\ndeny: ["protected/"]\ndeny_write_names: ["AGENTS.md"]\n');
+  await writeFile(
+    policy,
+    'version: 1\nread: ["*"]\nwrite: ["*"]\ndeny: ["protected/"]\ndeny_write_names: ["AGENTS.md"]\n',
+  );
   const { rpc, send, sign, port, resource } = await startMcp(t, dir, {
-    VAULT_PATH: vault, PLUGIN_JOURNAL_PATH: join(dir, "journal"), POLICY_PATH: policy,
+    VAULT_PATH: vault,
+    PLUGIN_JOURNAL_PATH: join(dir, "journal"),
+    POLICY_PATH: policy,
   });
 
   await assert.rejects(fetch(`http://127.0.0.1:${port}/mcp`));
-  const metadata = await send("/.well-known/oauth-protected-resource/obsidian", { method: "GET" });
+  const metadata = await send(
+    "/.well-known/oauth-protected-resource/obsidian",
+    { method: "GET" },
+  );
   assert.equal(metadata.status, 200);
   assert.equal(metadata.json().resource, resource);
   assert.equal(metadata.headers["cache-control"], "no-store");
   assert.match(metadata.headers["strict-transport-security"], /^max-age=/);
-  assert.equal((await send("/mcp", { headers: { Origin: "https://untrusted.example" } })).status, 403);
+  assert.equal(
+    (await send("/mcp", { headers: { Origin: "https://untrusted.example" } }))
+      .status,
+    403,
+  );
 
   const rejected = await rpc("ovt_" + "A".repeat(43), "server/discover");
   assert.equal(rejected.status, 401);
   assert.match(rejected.headers["www-authenticate"], /resource_metadata=/);
-  for (const claims of [{ aud: "https://another.example/mcp" }, { exp: 1 }, { scope: "unrelated" }, { azp: "unapproved" }])
-    assert.equal((await rpc(await sign(claims), "server/discover")).status, 401);
+  for (const claims of [
+    { aud: "https://another.example/mcp" },
+    { exp: 1 },
+    { scope: "unrelated" },
+    { azp: "unapproved" },
+  ])
+    assert.equal(
+      (await rpc(await sign(claims), "server/discover")).status,
+      401,
+    );
 
   const ro = await sign({ scope: "obsidian.read" });
   const rw = await sign();
-  const legacy = await rpc(ro, "initialize", {
-    protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "old", version: "1" },
-  }, "2025-11-25");
-  assert.ok(legacy.json().error, "Legacy initialization must fail even with a valid OAuth token");
+  const legacy = await rpc(
+    ro,
+    "initialize",
+    {
+      protocolVersion: "2025-11-25",
+      capabilities: {},
+      clientInfo: { name: "old", version: "1" },
+    },
+    "2025-11-25",
+  );
+  assert.ok(
+    legacy.json().error,
+    "Legacy initialization must fail even with a valid OAuth token",
+  );
   const discover = await rpc(ro, "server/discover");
   assert.equal(discover.headers["cache-control"], "no-store");
   assert.ok(discover.json().result.supportedVersions.includes(protocolVersion));
@@ -50,6 +80,10 @@ test("HTTPS MCP requires modern framing and an OAuth token for this vault", asyn
   assert.equal(denied.isError, true);
   assert.match(denied.content[0].text, /reading only/);
   assert.deepEqual(await readdir(vault), ["Example.md"]);
-  assert.equal((await call(rw, "capture_note_tool", { ...note, directory: "protected" })).isError, true);
+  assert.equal(
+    (await call(rw, "capture_note_tool", { ...note, directory: "protected" }))
+      .isError,
+    true,
+  );
   assert.equal((await call(rw, "capture_note_tool", note)).isError, undefined);
 });

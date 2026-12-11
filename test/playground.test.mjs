@@ -7,6 +7,7 @@ import { loadPolicy } from "../dist/policy.js";
 import { Vault } from "../dist/vault.js";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import { startMcp } from "./fixtures/https-mcp.mjs";
 
 async function fixture(t) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "vault-ts-"));
@@ -53,19 +54,26 @@ test("create, revision guards, journal and restricted paths", async (t) => {
 });
 test("real MCP stdio: discovery, create, append, patch, search and denied tools", async (t) => {
   const { root, journal } = await fixture(t);
-  const client = new Client({ name: "test", version: "1" }, { versionNegotiation: { mode: { pin: "2026-07-28" } } });
-  const transport = () => new StdioClientTransport({
-    command: process.execPath,
-    args: [path.resolve("dist/server.js")],
-    env: {
-      VAULT_PATH: root,
-      PLUGIN_JOURNAL_PATH: journal,
-      POLICY_PATH: path.resolve("test/fixtures/write-policy.yaml"),
-    },
-  });
+  const client = new Client(
+    { name: "test", version: "1" },
+    { versionNegotiation: { mode: { pin: "2026-07-28" } } },
+  );
+  const transport = () =>
+    new StdioClientTransport({
+      command: process.execPath,
+      args: [path.resolve("dist/server.js")],
+      env: {
+        VAULT_PATH: root,
+        PLUGIN_JOURNAL_PATH: journal,
+        POLICY_PATH: path.resolve("test/fixtures/write-policy.yaml"),
+      },
+    });
   const legacy = new Client({ name: "legacy-test", version: "1" });
   try {
-    await assert.rejects(legacy.connect(transport()), /Unsupported protocol version/);
+    await assert.rejects(
+      legacy.connect(transport()),
+      /Unsupported protocol version/,
+    );
   } finally {
     await legacy.close();
   }
@@ -127,21 +135,28 @@ test("real MCP stdio: discovery, create, append, patch, search and denied tools"
 
 test("HTTPS accepts bounded stateless requests", async (t) => {
   const { root, journal } = await fixture(t);
-  const { startMcp } = await import("./fixtures/https-mcp.mjs");
   const { sign, rpc, send } = await startMcp(t, path.dirname(root), {
     VAULT_PATH: root,
     PLUGIN_JOURNAL_PATH: journal,
     POLICY_PATH: path.resolve("test/fixtures/write-policy.yaml"),
   });
   const token = await sign();
-  const call = async (method, params) => (await rpc(token, method, params)).json().result;
+  const call = async (method, params) =>
+    (await rpc(token, method, params)).json().result;
   assert.equal((await call("tools/list", {})).tools.length, 19);
   const created = await call("tools/call", {
     name: "capture_note_tool",
-    arguments: { title: "HTTPS", content: "x".repeat(1024 * 1024), request_id: "https-test" },
+    arguments: {
+      title: "HTTPS",
+      content: "x".repeat(1024 * 1024),
+      request_id: "https-test",
+    },
   });
   assert.equal(created.isError, undefined);
-  const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    "Content-Type": "application/json",
+  };
   for (const body of ["null", "[]", "{}"])
     assert.equal((await send("/mcp", { headers, body })).status, 400);
   const read = await call("tools/call", {
@@ -150,14 +165,18 @@ test("HTTPS accepts bounded stateless requests", async (t) => {
   });
   assert.equal(read.structuredContent.content, "x".repeat(16 * 1024));
   assert.equal(read.structuredContent.total_bytes, 1024 * 1024);
-  assert.equal((await send("/mcp", {
-    headers,
-    body: "x".repeat(6 * 1024 * 1024 + 64 * 1024 + 1),
-  })).status, 413);
+  assert.equal(
+    (
+      await send("/mcp", {
+        headers,
+        body: "x".repeat(6 * 1024 * 1024 + 64 * 1024 + 1),
+      })
+    ).status,
+    413,
+  );
 });
 
 test("YAML policy denies protected paths in reads, writes, listings and search", async (t) => {
-  const { loadPolicy } = await import("../dist/policy.js");
   const { root, journal } = await fixture(t);
   const policyFile = path.join(path.dirname(root), "policy.yaml");
   await fs.copyFile("test/fixtures/write-policy.yaml", policyFile);

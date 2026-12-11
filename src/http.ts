@@ -5,7 +5,10 @@ import { createHash } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
 import { createServer as createHttpsServer } from "node:https";
 import { outside } from "./config.js";
+import type { ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
 import { Readable } from "node:stream";
+import type { ReadableStream } from "node:stream/web";
 import { pipeline } from "node:stream/promises";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { createServer } from "./factory.js";
@@ -49,7 +52,9 @@ const http = createHttpsServer(tls, async (req, res) => {
       "WWW-Authenticate": oauth.challenge,
       "Content-Type": "application/json",
     });
-    res.end(JSON.stringify({ error: "Sign in to the configured OAuth issuer." }));
+    res.end(
+      JSON.stringify({ error: "Sign in to the configured OAuth issuer." }),
+    );
     return;
   }
   if (req.url !== "/mcp") {
@@ -103,8 +108,17 @@ const http = createHttpsServer(tls, async (req, res) => {
       .update(VAULT_PATH!)
       .digest("hex");
     const modern = createMcpHandler(
-      () => createServer(actor, conversationIdentity(body.params?._meta), grant.scope === "read"),
-      { legacy: "reject", responseMode: "json", maxRequestBodySize: MAX_RPC_BYTES },
+      () =>
+        createServer(
+          actor,
+          conversationIdentity(body.params?._meta),
+          grant.scope === "read",
+        ),
+      {
+        legacy: "reject",
+        responseMode: "json",
+        maxRequestBodySize: MAX_RPC_BYTES,
+      },
     );
     const abort = new AbortController();
     res.once("close", () => abort.abort());
@@ -114,7 +128,10 @@ const http = createHttpsServer(tls, async (req, res) => {
       signal: abort.signal,
     });
     try {
-      await sendResponse(await modern.fetch(request, { parsedBody: body }), res);
+      await sendResponse(
+        await modern.fetch(request, { parsedBody: body }),
+        res,
+      );
     } finally {
       await modern.close();
     }
@@ -123,12 +140,12 @@ const http = createHttpsServer(tls, async (req, res) => {
     res.end();
   }
 });
-async function sendResponse(response: Response, res: import("node:http").ServerResponse) {
+async function sendResponse(response: Response, res: ServerResponse) {
   const headers = Object.fromEntries(response.headers);
   headers["cache-control"] = "no-store";
   res.writeHead(response.status, headers);
   if (response.body) {
-    const body = response.body as import("node:stream/web").ReadableStream;
+    const body = response.body as ReadableStream;
     await pipeline(Readable.fromWeb(body), res);
   } else res.end();
 }
@@ -137,5 +154,7 @@ const host = process.env.HOST ?? "127.0.0.1";
 if (!["127.0.0.1", "0.0.0.0"].includes(host))
   throw Error("HOST must be 127.0.0.1 or 0.0.0.0");
 http.listen(Number(process.env.PORT ?? "18741"), host, () =>
-  console.error(`Obsidian vault HTTPS listening on ${host}:${(http.address() as import("node:net").AddressInfo).port}`),
+  console.error(
+    `Obsidian vault HTTPS listening on ${host}:${(http.address() as AddressInfo).port}`,
+  ),
 );

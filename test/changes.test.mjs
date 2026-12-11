@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { Vault } from "../dist/vault.js";
 import { Changes } from "../dist/changes.js";
+import { startMcp } from "./fixtures/https-mcp.mjs";
 async function fixture(t) {
   const dir = await fs.mkdtemp(path.join(tmpdir(), "approval-test-"));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
@@ -87,9 +88,9 @@ test("Deletion requires approval and retains original content and path in recove
 });
 test("MCP routes all operation-approval edit tools through approval, but creates remain immediate", async (t) => {
   const { vault, dir } = await fixture(t);
-  const { startMcp } = await import("./fixtures/https-mcp.mjs");
   const policy = path.join(dir, "policy.yaml");
-  await fs.writeFile(policy,
+  await fs.writeFile(
+    policy,
     'version: 1\nread: ["*"]\nwrite: ["*"]\ndeny: []\ndeny_write_names: []\napprove_existing: true\n',
   );
   const { sign, rpc } = await startMcp(t, dir, {
@@ -97,7 +98,8 @@ test("MCP routes all operation-approval edit tools through approval, but creates
     PLUGIN_JOURNAL_PATH: vault.journal,
     POLICY_PATH: policy,
   });
-  const token = await sign(), ro = await sign({ scope: "obsidian.read" });
+  const token = await sign(),
+    ro = await sign({ scope: "obsidian.read" });
   const call = async (name, args, key = token) =>
     (await rpc(key, "tools/call", { name, arguments: args })).json().result;
   const before = await vault.read("Example.md");

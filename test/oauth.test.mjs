@@ -8,24 +8,48 @@ test("OAuth requires the configured owner, issuer, resource, expiry and scopes",
   const resource = "https://mcp.example/obsidian";
   const { privateKey, publicKey } = await generateKeyPair("ES256");
   const jwk = { ...(await exportJWK(publicKey)), kid: "fixture", alg: "ES256" };
-  const oauth = configureOAuth({
-    OAUTH_ISSUER: issuer,
-    OAUTH_RESOURCE: resource,
-    OAUTH_OWNER_SUBJECT: "owner",
-    OAUTH_CLIENT_IDS: "fixture",
-    OAUTH_JWKS_URL: issuer + "/jwks",
-  }, async () => Response.json({ keys: [jwk] }));
-  const sign = (claims = {}) => new SignJWT({
-    sub: "owner", iss: issuer, aud: resource, exp: Math.floor(Date.now() / 1000) + 120,
-    azp: "fixture", scope: "obsidian.read", ...claims,
-  }).setProtectedHeader({ alg: "ES256", kid: "fixture" }).sign(privateKey);
+  const oauth = configureOAuth(
+    {
+      OAUTH_ISSUER: issuer,
+      OAUTH_RESOURCE: resource,
+      OAUTH_OWNER_SUBJECT: "owner",
+      OAUTH_CLIENT_IDS: "fixture",
+      OAUTH_JWKS_URL: issuer + "/jwks",
+    },
+    async () => Response.json({ keys: [jwk] }),
+  );
+  const sign = (claims = {}) =>
+    new SignJWT({
+      sub: "owner",
+      iss: issuer,
+      aud: resource,
+      exp: Math.floor(Date.now() / 1000) + 120,
+      azp: "fixture",
+      scope: "obsidian.read",
+      ...claims,
+    })
+      .setProtectedHeader({ alg: "ES256", kid: "fixture" })
+      .sign(privateKey);
 
-  assert.equal(oauth.metadataPath, "/.well-known/oauth-protected-resource/obsidian");
+  assert.equal(
+    oauth.metadataPath,
+    "/.well-known/oauth-protected-resource/obsidian",
+  );
   assert.equal((await oauth.verify(await sign())).scope, "read");
-  assert.equal((await oauth.verify(await sign({ scope: "obsidian.read obsidian.write" }))).scope, "read-write");
+  assert.equal(
+    (await oauth.verify(await sign({ scope: "obsidian.read obsidian.write" })))
+      .scope,
+    "read-write",
+  );
   for (const claims of [
-    { aud: "https://mcp.example/anki" }, { sub: "another-user" },
-    { iss: "https://other.example" }, { azp: "unlisted" }, { client_id: "different" }, { exp: 1 }, { scope: "anki.read" },
-  ]) assert.equal(await oauth.verify(await sign(claims)), undefined);
+    { aud: "https://mcp.example/anki" },
+    { sub: "another-user" },
+    { iss: "https://other.example" },
+    { azp: "unlisted" },
+    { client_id: "different" },
+    { exp: 1 },
+    { scope: "anki.read" },
+  ])
+    assert.equal(await oauth.verify(await sign(claims)), undefined);
   assert.equal(await oauth.verify("legacy-token"), undefined);
 });

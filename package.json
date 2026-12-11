@@ -12,7 +12,9 @@
     "test": "npm run build && node --test test/*.test.mjs",
     "start:http": "node dist/http.js",
     "prepack": "npm run build",
-    "test:package": "node scripts/package-smoke.mjs"
+    "test:package": "node scripts/package-smoke.mjs",
+    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.mjs\" \"scripts/**/*.mjs\" \"deploy/**/*.mjs\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.mjs\" \"scripts/**/*.mjs\" \"deploy/**/*.mjs\""
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.5.0",

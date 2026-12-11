@@ -107,7 +107,9 @@ async function main() {
     };
     fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
     fs.writeFileSync(file, stringify(config), { flag: "wx", mode: 0o600 });
-    console.log(`Configuration: ${file}\nLocal setup: obsidian-mcp serve --transport stdio --config ${JSON.stringify(file)}`);
+    console.log(
+      `Configuration: ${file}\nLocal setup: obsidian-mcp serve --transport stdio --config ${JSON.stringify(file)}`,
+    );
     return;
   }
   const c = configSchema.parse(
@@ -153,6 +155,7 @@ async function main() {
   });
   if (v.transport && !["http", "stdio"].includes(v.transport))
     throw Error("Transport must be http or stdio");
+  // Transport modules start serving on load, so they must load after the environment above is set.
   await import(v.transport === "stdio" ? "./server.js" : "./http.js");
 }
 main().catch((error) => {

@@ -36,20 +36,33 @@ try {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     });
-  assert.match(run("--help"), /HTTPS requires an OAuth issuer and TLS certificate/);
+  assert.match(
+    run("--help"),
+    /HTTPS requires an OAuth issuer and TLS certificate/,
+  );
   const initial = run("init", "--vault", vault, "--config", config);
   assert.doesNotMatch(initial, /ovt_/);
   await fs.writeFile(path.join(vault, "Smoke.md"), "Packaged server works");
-  client = new Client({ name: "package-smoke", version: "1" }, { versionNegotiation: { mode: { pin: "2026-07-28" } } });
-  await client.connect(new StdioClientTransport({
-    command: "npx",
-    args: [...prefix, "serve", "--transport", "stdio", "--config", config],
-    cwd: dir,
-  }));
-  const result = await client.callTool({ name: "read_note_tool", arguments: { path: "Smoke.md" } });
+  client = new Client(
+    { name: "package-smoke", version: "1" },
+    { versionNegotiation: { mode: { pin: "2026-07-28" } } },
+  );
+  await client.connect(
+    new StdioClientTransport({
+      command: "npx",
+      args: [...prefix, "serve", "--transport", "stdio", "--config", config],
+      cwd: dir,
+    }),
+  );
+  const result = await client.callTool({
+    name: "read_note_tool",
+    arguments: { path: "Smoke.md" },
+  });
   assert.equal(result.isError, undefined);
   assert.equal(result.structuredContent.content, "Packaged server works");
-  console.log(`Package smoke passed: ${packed.files.length} allowlisted files; npx init and modern stdio read.`);
+  console.log(
+    `Package smoke passed: ${packed.files.length} allowlisted files; npx init and modern stdio read.`,
+  );
 } finally {
   await client?.close();
   await fs.rm(dir, { recursive: true, force: true });

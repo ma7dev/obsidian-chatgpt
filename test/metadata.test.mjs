@@ -16,6 +16,9 @@ import {
   applyRename,
 } from "../dist/rename.js";
 import { Permissions } from "../dist/permissions.js";
+import { createServer } from "../dist/factory.js";
+import { Client } from "@modelcontextprotocol/client";
+import { InMemoryTransport } from "@modelcontextprotocol/server";
 const policy = {
   version: 1,
   read: ["*"],
@@ -216,13 +219,12 @@ test("partial rename failure keeps original and recovery lock; subsequent writes
   assert.equal((await read("Old.md")).content, "original");
   assert.equal((await read("New.md")).content, "original");
   await fs.stat(path.join(v.journal, "write.lock"));
-  await assert.rejects(v.write("Old.md", "overwrite", rev), /write\.lock is held/);
+  await assert.rejects(
+    v.write("Old.md", "overwrite", rev),
+    /write\.lock is held/,
+  );
 });
 test("real MCP property update and rename require exact approvals, and rename receipts replay", async (t) => {
-  const { Client } = await import("@modelcontextprotocol/client");
-  const { InMemoryTransport } =
-    await import("@modelcontextprotocol/server");
-  const { createServer } = await import("../dist/factory.js");
   const v = await fixture(t, {
     "Old.md": "---\nstatus: draft\n---\n# Title\nbody",
     "Ref.md": "[[Old]]",

@@ -7,12 +7,35 @@ import { exportJWK, generateKeyPair, SignJWT } from "jose";
 
 export const protocolVersion = "2026-07-28";
 
-export async function startMcp(t, dir, env, { command = process.execPath, args = ["dist/http.js"], cwd } = {}) {
+export async function startMcp(
+  t,
+  dir,
+  env,
+  { command = process.execPath, args = ["dist/http.js"], cwd } = {},
+) {
   const certPath = join(dir, "fixture-cert.pem");
   const keyPath = join(dir, "fixture-key.pem");
-  execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
-    "-subj", "/CN=localhost", "-addext", "subjectAltName=IP:127.0.0.1", "-keyout", keyPath, "-out", certPath],
-    { stdio: "ignore" });
+  execFileSync(
+    "openssl",
+    [
+      "req",
+      "-x509",
+      "-newkey",
+      "rsa:2048",
+      "-nodes",
+      "-days",
+      "1",
+      "-subj",
+      "/CN=localhost",
+      "-addext",
+      "subjectAltName=IP:127.0.0.1",
+      "-keyout",
+      keyPath,
+      "-out",
+      certPath,
+    ],
+    { stdio: "ignore" },
+  );
   const cert = readFileSync(certPath);
   const key = readFileSync(keyPath);
   const { privateKey, publicKey } = await generateKeyPair("ES256");
@@ -29,10 +52,17 @@ export async function startMcp(t, dir, env, { command = process.execPath, args =
   const child = spawn(command, args, {
     cwd,
     env: {
-      ...process.env, HOST: "127.0.0.1", PORT: "0",
-      TLS_CERT_FILE: certPath, TLS_KEY_FILE: keyPath, NODE_EXTRA_CA_CERTS: certPath,
-      OAUTH_ISSUER: issuer, OAUTH_JWKS_URL: issuer + "/jwks",
-      OAUTH_RESOURCE: resource, OAUTH_OWNER_SUBJECT: "owner", OAUTH_CLIENT_IDS: "fixture",
+      ...process.env,
+      HOST: "127.0.0.1",
+      PORT: "0",
+      TLS_CERT_FILE: certPath,
+      TLS_KEY_FILE: keyPath,
+      NODE_EXTRA_CA_CERTS: certPath,
+      OAUTH_ISSUER: issuer,
+      OAUTH_JWKS_URL: issuer + "/jwks",
+      OAUTH_RESOURCE: resource,
+      OAUTH_OWNER_SUBJECT: "owner",
+      OAUTH_CLIENT_IDS: "fixture",
       ...env,
     },
     stdio: ["ignore", "ignore", "pipe"],
@@ -54,40 +84,71 @@ export async function startMcp(t, dir, env, { command = process.execPath, args =
     child.once("error", reject);
     child.once("exit", () => reject(Error(stderr)));
   });
-  const sign = (claims = {}) => new SignJWT({
-    iss: issuer, aud: resource, sub: "owner", azp: "fixture",
-    exp: Math.floor(Date.now() / 1000) + 60, scope: "obsidian.read obsidian.write", ...claims,
-  }).setProtectedHeader({ alg: "ES256", kid: jwk.kid }).sign(privateKey);
+  const sign = (claims = {}) =>
+    new SignJWT({
+      iss: issuer,
+      aud: resource,
+      sub: "owner",
+      azp: "fixture",
+      exp: Math.floor(Date.now() / 1000) + 60,
+      scope: "obsidian.read obsidian.write",
+      ...claims,
+    })
+      .setProtectedHeader({ alg: "ES256", kid: jwk.kid })
+      .sign(privateKey);
   const send = (urlPath, { method = "POST", headers = {}, body } = {}) =>
     new Promise((resolve, reject) => {
-      const req = request(`https://127.0.0.1:${port}${urlPath}`, { method, headers, ca: cert }, async res => {
-        const chunks = [];
-        try {
-          for await (const chunk of res) chunks.push(chunk);
-          const data = Buffer.concat(chunks).toString();
-          resolve({ status: res.statusCode, headers: res.headers, json: () => JSON.parse(data) });
-        } catch (error) { reject(error); }
-      });
+      const req = request(
+        `https://127.0.0.1:${port}${urlPath}`,
+        { method, headers, ca: cert },
+        async (res) => {
+          const chunks = [];
+          try {
+            for await (const chunk of res) chunks.push(chunk);
+            const data = Buffer.concat(chunks).toString();
+            resolve({
+              status: res.statusCode,
+              headers: res.headers,
+              json: () => JSON.parse(data),
+            });
+          } catch (error) {
+            reject(error);
+          }
+        },
+      );
       req.on("error", reject);
-      req.setTimeout(8000, () => req.destroy(Error("HTTPS fixture request timed out")));
+      req.setTimeout(8000, () =>
+        req.destroy(Error("HTTPS fixture request timed out")),
+      );
       req.end(body);
     });
-  const rpc = (token, method, params = {}, version = protocolVersion) => send("/mcp", {
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json", Accept: "application/json, text/event-stream",
-      "MCP-Protocol-Version": version,
-      ...(version === protocolVersion && {
-        "Mcp-Method": method, ...(params.name && { "Mcp-Name": params.name }),
+  const rpc = (token, method, params = {}, version = protocolVersion) =>
+    send("/mcp", {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        "MCP-Protocol-Version": version,
+        ...(version === protocolVersion && {
+          "Mcp-Method": method,
+          ...(params.name && { "Mcp-Name": params.name }),
+        }),
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method,
+        params:
+          version === protocolVersion
+            ? {
+                ...params,
+                _meta: {
+                  "io.modelcontextprotocol/protocolVersion": version,
+                  "io.modelcontextprotocol/clientCapabilities": {},
+                },
+              }
+            : params,
       }),
-    },
-    body: JSON.stringify({
-      jsonrpc: "2.0", id: 1, method,
-      params: version === protocolVersion ? { ...params, _meta: {
-        "io.modelcontextprotocol/protocolVersion": version,
-        "io.modelcontextprotocol/clientCapabilities": {},
-      } } : params,
-    }),
-  });
+    });
   return { sign, send, rpc, port, resource };
 }

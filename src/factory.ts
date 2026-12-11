@@ -186,30 +186,35 @@ export function createServer(
         },
       },
       async (args, extra) =>
-        context.run(conversationIdentity(extra.mcpReq._meta) ?? chat, async () => {
-          try {
-            if (!readOnly) assertWriteAccess();
-            const value = await dispatch(name, args);
-            if (value && typeof value === "object" && "_meta" in value)
-              return value as any;
-            return {
-              content: [{ type: "text" as const, text: JSON.stringify(value) }],
-              structuredContent: Array.isArray(value)
-                ? { notes: value }
-                : (value as Record<string, unknown>),
-            };
-          } catch (e) {
-            return {
-              isError: true,
-              content: [
-                {
-                  type: "text" as const,
-                  text: e instanceof Error ? e.message : String(e),
-                },
-              ],
-            };
-          }
-        }),
+        context.run(
+          conversationIdentity(extra.mcpReq._meta) ?? chat,
+          async () => {
+            try {
+              if (!readOnly) assertWriteAccess();
+              const value = await dispatch(name, args);
+              if (value && typeof value === "object" && "_meta" in value)
+                return value as any;
+              return {
+                content: [
+                  { type: "text" as const, text: JSON.stringify(value) },
+                ],
+                structuredContent: Array.isArray(value)
+                  ? { notes: value }
+                  : (value as Record<string, unknown>),
+              };
+            } catch (e) {
+              return {
+                isError: true,
+                content: [
+                  {
+                    type: "text" as const,
+                    text: e instanceof Error ? e.message : String(e),
+                  },
+                ],
+              };
+            }
+          },
+        ),
     );
   }
   tool(

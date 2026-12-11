@@ -106,7 +106,6 @@ test("Empty files, literal punctuation, and result limits have explicit semantic
 });
 
 test("Captures use server UTC time, deterministic collisions and idempotent receipts", async (t) => {
-  const { capture } = await import("../dist/capture.js");
   const v = await fixture(t);
   const now = () => new Date("2026-12-08T10:00:00Z");
   const first = await capture(v, "Test", "one", "request-one", undefined, now);
@@ -173,11 +172,22 @@ test("A stale write lock refuses writes clearly and leaves capture retryable", a
   await fs.writeFile(path.join(v.journal, "write.lock"), "");
   await assert.rejects(
     capture(v, "Locked", "body", "request-locked", undefined, now),
-    (e) => e instanceof NotAppliedError && /locks clear --name write\.lock/.test(e.message),
+    (e) =>
+      e instanceof NotAppliedError &&
+      /locks clear --name write\.lock/.test(e.message),
   );
-  await assert.rejects(fs.access(path.join(v.root, "Inbox/2026-12-08 1000 Locked.md")));
+  await assert.rejects(
+    fs.access(path.join(v.root, "Inbox/2026-12-08 1000 Locked.md")),
+  );
   await fs.rm(path.join(v.journal, "write.lock"));
-  const saved = await capture(v, "Locked", "body", "request-locked", undefined, now);
+  const saved = await capture(
+    v,
+    "Locked",
+    "body",
+    "request-locked",
+    undefined,
+    now,
+  );
   assert.equal(saved.path, "Inbox/2026-12-08 1000 Locked.md");
   assert.equal(saved.already_exists, undefined);
 });

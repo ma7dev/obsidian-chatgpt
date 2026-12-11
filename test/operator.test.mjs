@@ -4,6 +4,7 @@ import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
 import { operator } from "../dist/operator.js";
 import { Permissions } from "../dist/permissions.js";
 import { Vault } from "../dist/vault.js";
@@ -230,7 +231,6 @@ test("Health distinguishes availability, stale Sync evidence and unverified deli
 });
 
 test("Future permission schemas are rejected before creating tables", async (t) => {
-  const { DatabaseSync } = await import("node:sqlite");
   const c = await fixture(t);
   const journal = path.join(c.state, "journal");
   await fs.mkdir(journal, { recursive: true });

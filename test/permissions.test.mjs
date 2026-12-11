@@ -120,13 +120,19 @@ test("Expired and not-applied operations reopen only with a fresh approval", asy
   assert.equal(reopened.status, "approval_required");
   s.approval(reopened.approval_id, true);
   await assert.rejects(
-    s.execute(edit, async () => {
-      throw new NotAppliedError("write.lock is held");
-    }, reopened.approval_id),
+    s.execute(
+      edit,
+      async () => {
+        throw new NotAppliedError("write.lock is held");
+      },
+      reopened.approval_id,
+    ),
     /write.lock/,
   );
   assert.equal(
-    s.db.prepare("SELECT state FROM operations WHERE id=?").get(reopened.approval_id).state,
+    s.db
+      .prepare("SELECT state FROM operations WHERE id=?")
+      .get(reopened.approval_id).state,
     "not_applied",
   );
   assert.throws(() => s.approval(reopened.approval_id, true), /Invalid/);
