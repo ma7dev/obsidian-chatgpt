@@ -1,0 +1,11 @@
+[Unit]
+Description=Update Obsidian MCP from npm latest
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/obsidian-updater/update.sh /etc/obsidian-updater.yaml
+TimeoutStartSec=15min
+UMask=0077

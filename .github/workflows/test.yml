@@ -1,0 +1,29 @@
+name: Test
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm test
+      - run: npm run test:package
+      - run: sudo apt-get update && sudo apt-get install -y python3-yaml restic
+      - run: bash deploy/autoupdate/test.sh
+      - run: bash deploy/backup/test.sh
+      - run: docker build -t obsidian-mcp:test .
+      - run: docker build -t obsidian-mcp-sync:test deploy/sync

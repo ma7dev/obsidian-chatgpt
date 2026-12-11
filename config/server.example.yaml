@@ -1,0 +1,29 @@
+# Container paths for compose.yaml. CLI init generates host paths automatically.
+version: 1
+server:
+  vault: /vault
+  state: /state
+  host: 0.0.0.0
+  port: 18741
+settings:
+  version: 1
+  capture:
+    directory: Inbox
+    timezone: UTC
+    filename: '{date} {time} {title}.md'
+    alternate_filename: '{title}.md'
+  limits:
+    note_bytes: 1048576
+    read_page_bytes: 16384
+policy:
+  version: 1
+  read: ['*']
+  write: []
+  deny: []
+  deny_write_names: [AGENTS.md, CLAUDE.md, _AI_INSTRUCTIONS.md]
+  approve_existing: true
+
+  approval_mode: chat
+  auto_create_directories: []
+  grant_ttl_hours: 24
+  approval_ttl_minutes: 15

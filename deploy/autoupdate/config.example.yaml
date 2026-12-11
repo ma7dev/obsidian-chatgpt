@@ -1,0 +1,9 @@
+# Root-owned, outside the vault. Requires bash, python3-yaml, Docker and Compose.
+compose_directory: /opt/obsidian/deploy
+compose_files:
+  - compose.yaml
+service: vault
+state_directory: /var/lib/obsidian-updater
+# Used only for a consistent pre-update auth backup. The service is stopped first.
+auth_directory: /srv/obsidian/auth
+journal_directory: /srv/obsidian/state/journal

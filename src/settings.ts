@@ -1,0 +1,79 @@
+import { readFileSync, realpathSync } from "node:fs";
+import path from "node:path";
+import { parse } from "yaml";
+import { z } from "zod";
+const directory = z
+  .string()
+  .min(1)
+  .refine(
+    (s) =>
+      !/[\p{Cc}\p{Cf}\\:*?"<>|]/u.test(s) &&
+      !s.split("/").some((p) => !p || p.startsWith(".")),
+    "Use a vault-relative directory",
+  );
+const template = z
+  .string()
+  .max(80)
+  .refine(
+    (s) =>
+      s.includes("{title}") &&
+      !/[\p{Cc}\p{Cf}\\/:*?"<>|]/u.test(s) &&
+      !s.replace(/\{(date|time|title)\}/g, "").match(/[{}]/) &&
+      !s.startsWith(".") &&
+      s.endsWith(".md"),
+    "Use {date}, {time}, {title} and a .md suffix",
+  );
+const schema = z
+  .object({
+    version: z.literal(1).default(1),
+    capture: z
+      .object({
+        directory: directory.default("Inbox"),
+        timezone: z
+          .string()
+          .refine((s) => {
+            try {
+              new Intl.DateTimeFormat("en", { timeZone: s });
+              return true;
+            } catch {
+              return false;
+            }
+          }, "Invalid IANA timezone")
+          .default("UTC"),
+        filename: template.default("{date} {time} {title}.md"),
+        alternate_filename: template.default("{title}.md"),
+      })
+      .strict()
+      .default({
+        directory: "Inbox",
+        timezone: "UTC",
+        filename: "{date} {time} {title}.md",
+        alternate_filename: "{title}.md",
+      }),
+    limits: z
+      .object({
+        note_bytes: z.number().int().min(1).max(1048576).default(1048576),
+        read_page_bytes: z.number().int().min(4).max(16384).default(16384),
+      })
+      .strict()
+      .default({ note_bytes: 1048576, read_page_bytes: 16384 }),
+  })
+  .strict();
+export type Settings = z.infer<typeof schema>;
+export function parseSettings(value: unknown): Settings {
+  return schema.parse(value);
+}
+export function loadSettings(
+  file = process.env.SETTINGS_PATH,
+  vault = process.env.VAULT_PATH,
+): Settings {
+  if (!file) return parseSettings({});
+  const resolved = realpathSync(file);
+  if (vault) {
+    const root = realpathSync(vault);
+    if (resolved === root || resolved.startsWith(root + path.sep))
+      throw Error("Settings must be outside the vault");
+  }
+  const data = parse(readFileSync(resolved, "utf8"), { maxAliasCount: 0 });
+  return parseSettings(data?.settings ?? data);
+}

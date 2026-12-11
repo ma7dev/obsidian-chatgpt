@@ -1,0 +1,121 @@
+# Changelog
+
+## Unreleased
+
+- Require MCP `2026-07-28` for HTTP and stdio. Retire the legacy Sites gateway and local token commands.
+- Require TLS and OAuth on every network listener, with an explicit OAuth client allowlist.
+- Let expired approvals and writes refused before any change (held lock, revision conflict, existing note) be requested again with a fresh approval, instead of blocking that operation for good.
+- Explain a held `write.lock` or `capture.lock` and point to `locks clear`, instead of a raw `EEXIST` error.
+- Require a manual deployment cutover from earlier releases. The deployment compatibility marker advances to 2; vault policy and permission journal formats stay the same.
+
+## 2026.12.10-rev.2 — Optional OAuth resource support
+
+- Add optional OAuth resource discovery and JWT access token verification for HTTP MCP clients. Existing access tokens remain supported.
+
+## 2026.12.10-rev.1 — Upstream-backed vault tools
+
+- Reuse MIT-licensed Connector metadata, link resolution, rewriting and frontmatter logic, with pinned provenance.
+- Add bounded outlines and properties, guarded property updates, and explicitly approved rename plans with revision checks and recovery records.
+- Reject pathological metadata lines promptly; ordinary read/search still support long lines.
+- Same-day releases use `YYYY.M.D-rev.N` on npm `latest`; existing immutable versions remain unchanged.
+
+
+- Add read-only vault statistics, bounded backlinks and configurable inbox filename auditing to MCP and gateway discovery. All three respect read policies and read-only tokens; scans report partial coverage.
+
+## 2026.12.10 — Inbox subtree naming
+
+- Document public self-hosting app onboarding, per-user URL/token isolation, verification limits and troubleshooting.
+
+- Add a portable agent setup skill and include it in npm package contents.
+
+- Rename the public repository to `ma7dev/obsidian-mcp`; update source, plugin and publishing references. The npm package remains `@ma7dev/obsidian-mcp`.
+
+Versions use `YYYY.M.D`, without leading zeros. Preview releases append `-beta.N`. See [release conventions](CONTRIBUTING.md#release-versions). Entries describe source changes; deployment and npm publication are separate steps.
+
+## 2026.12.8-beta.5 — 2026-12-08
+
+- Add CLI stdio transport using the same external YAML as HTTP.
+- Accept provider-neutral per-conversation metadata on HTTP and stdio while preserving existing ChatGPT identities.
+- Add opt-in exact-operation approval for clients without conversation metadata; never create reusable grants in that mode.
+- Document desktop/CLI configurations and distinguish protocol tests from hosted web/mobile compatibility.
+
+## 2026.12.8-beta.4 — 2026-12-08
+
+- Add local CLI commands to validate configuration, explain/revoke chat grants, inspect operations, reconcile verified outcomes and restore deleted notes without overwrite.
+- Add read-only health reporting with optional stale-aware Sync observations; device delivery remains unverified.
+- Reject unsupported SQLite state schemas and ambiguous capture recovery.
+- Add opt-in Linux npm updater with compatibility check, authenticated health probe, image rollback and failed-release quarantine.
+- Prepare encrypted backup, isolated restore-test and retention-preview commands. No backup schedule or cleanup is enabled.
+- Add a 72-case permission matrix, recovery regression tests, packaged-install CI, operator guide, support matrix and threat model.
+
+## 2026.12.8-beta.3 — 2026-12-08
+
+- Add authenticated, read-only `get_version_tool` through the server and ChatGPT gateway. Reports the installed server package version, including with read-only tokens and no chat identity.
+- Derive server handshake and version-tool output from the installed package manifest to prevent version drift.
+
+## 2026.12.8-beta.2 — 2026-12-08
+
+- Add SQLite chat-specific note/folder grants, pending approvals, single-claim operations, receipts and audit events.
+- Require separate explicit host-reported approval for each deletion; remove unrestricted host approval mode.
+- Add YAML automatic-create folders and expiry defaults, plus CLI inbox/timezone/automatic-create options.
+- Forward host chat metadata scoped by authenticated gateway user; fail closed for missing chat identity.
+- Remove the custom ChatGPT review panel. Document host-reported consent and filesystem/SQLite recovery limits.
+- Preserve legacy server proposal mode for existing configurations; require explicit migration for the new gateway.
+
+
+- Fix MCP 2026-07-28 gateway responses: required result type, cache hints and server identity, while retaining legacy response compatibility.
+
+- Use the `latest` npm dist-tag for releases and unqualified `npx` commands in setup instructions.
+
+- Retry registry verification after publishing while npm processes the package.
+
+## 2026.12.8-beta.1 — 2026-12-08
+
+### Added
+
+- Tag-triggered npm CD with version checks, tests, provenance, beta/stable dist-tags, and trusted-publishing support.
+
+- Installable `@ma7dev/obsidian-mcp` CLI with vault initialization, server startup, and token creation, listing and revocation.
+- One YAML configuration for vault paths, permissions, inbox naming, timezone and content limits, with generic defaults.
+- Deterministic capture filenames, collision handling and request deduplication.
+- Paginated, UTF-8-safe reads and bounded literal search with snippets and explicit incomplete-result warnings. Default limits: 1 MiB per new or updated note and 16 KiB per read page.
+- Revision-bound edit and deletion proposals, an embedded approval card, and recovery storage.
+- Synthetic integration tests and an npm tarball/npx smoke check.
+
+### Changed
+
+- Switched release versions from semantic numbering to calendar dates.
+- Simplified setup to a server URL and revocable token; included this changelog in the npm package.
+- Kept the ChatGPT gateway while separating owner-specific settings from reusable code.
+- Simplified Compose deployment and documented optional HTTPS transport and Obsidian Sync.
+
+### Fixed
+
+- Empty ChatGPT note-read results by returning structured data alongside text results.
+- BOM preservation in reads and revision hashes, bounded write preimages, strict Bearer parsing, malformed request handling and token revocation checks after body reads.
+
+### Removed — migration required
+
+- Username/password portal, browser setup wizard, legacy OAuth/Cloudflare Access and signed-gateway authentication paths, and static-key authentication.
+- Unused schema-generation dependencies and legacy Compose overlays.
+
+Existing installations must back up vault, journal, token state and configuration before migration. Preserve the authentication database to retain existing tokens. Legacy authentication installations must migrate to URL + token setup; see [setup instructions](docs/SETUP.md).
+
+### Verification and known issues
+
+- Production ChatGPT connection, capture, read-back and search checks passed after the coordinated server/gateway update.
+- The embedded approval card still displays “Couldn’t open app”. Pending edits remain unapplied; do not bypass approval as a workaround.
+- Cross-device Sync delivery and Android behavior remain unverified.
+- Published through GitHub Actions with provenance. Registry version and integrity verified after npm processing completed; the original workflow’s immediate verification step failed before availability. Production deployment identifiers are separate from package versions.
+
+- Gateway accepts portable HTTPS service paths; changing paths clears the destination-bound token.
+
+## 2026.12.10-rev.1 — Upstream-backed vault tools
+
+- Reuse MIT-licensed Connector metadata, link resolution, rewriting and frontmatter logic, with pinned provenance.
+- Add bounded outlines and properties, guarded property updates, and explicitly approved rename plans with revision checks and recovery records.
+- Reject pathological metadata lines promptly; ordinary read/search still support long lines.
+- Same-day releases use `YYYY.M.D-rev.N` on npm `latest`; existing immutable versions remain unchanged.
+
+
+- Apply the configured inbox filename template to every nested capture directory, without matching sibling directories or hardcoding a vault layout.

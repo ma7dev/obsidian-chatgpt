@@ -1,0 +1,11 @@
+# Administrator-owned; never store passwords or OAuth tokens here.
+repository: /mnt/encrypted-backup/obsidian-restic
+password_file: /etc/obsidian-backup/password
+state_directory: /var/lib/obsidian-backup
+sources:
+  - /srv/obsidian/vault
+  - /srv/obsidian/state
+  - /etc/obsidian
+compose_directory: /opt/obsidian
+compose_files: [compose.yaml]
+stop_services: [vault, sync]

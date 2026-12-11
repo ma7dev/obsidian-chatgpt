@@ -1,0 +1,42 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  captureTimestamp,
+  captureTitle,
+  captureFilename,
+} from "../dist/naming.js";
+test("Capture timestamps use Riyadh, Latin digits and 24-hour HHmm across date boundaries", () => {
+  assert.equal(
+    captureTimestamp(new Date("2026-12-08T10:00:00Z"), "Asia/Riyadh"),
+    "2026-12-08 1300",
+  );
+  assert.equal(
+    captureTimestamp(new Date("2026-12-31T21:00:00Z"), "Asia/Riyadh"),
+    "2027-01-01 0000",
+  );
+  assert.equal(
+    captureFilename(
+      "Reading Notes",
+      new Date("2026-12-08T10:00:00Z"),
+      2,
+      "Asia/Riyadh",
+    ),
+    "2026-12-08 1300 Reading Notes (2).md",
+  );
+  assert.throws(() => captureTimestamp(new Date("invalid")));
+});
+test("Capture titles normalize predictably and reject unsafe or oversized names", () => {
+  assert.equal(captureTitle("  My   notes  "), "My notes");
+  assert.equal(captureTitle("Cafe\u0301"), "Café");
+  assert.equal(captureTitle("ملاحظات القراءة"), "ملاحظات القراءة");
+  for (const bad of [
+    "../escape",
+    "folder/note",
+    "note.md",
+    "hidden\u202Etext",
+    "x".repeat(181),
+    "",
+    "note.",
+  ])
+    assert.throws(() => captureTitle(bad));
+});

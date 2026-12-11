@@ -1,0 +1,14 @@
+# Store OUTSIDE the synchronized vault, mounted read-only in the service.
+# Entries: '*' = all, 'folder/' = descendants, 'Note.md' = exact path.
+# Deny always wins. Hidden paths and symlinks are also blocked in code.
+version: 1
+read: ["*"]
+write: ["*"]
+deny:
+  - "_private/"
+  - "_archived/"
+  - "_system/code/"
+deny_write_names:
+  - AGENTS.md
+  - CLAUDE.md
+  - _AI_INSTRUCTIONS.md

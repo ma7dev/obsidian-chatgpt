@@ -1,0 +1,14 @@
+# Store OUTSIDE the vault. Set POLICY_PATH to this file's absolute path.
+# '*' = all, 'folder/' = descendants, 'Note.md' = exact path. Deny wins.
+# Writes are opt-in: for example write: ['Inbox/'].
+version: 1
+read: ['*']
+write: []
+deny: []
+deny_write_names: [AGENTS.md, CLAUDE.md, _AI_INSTRUCTIONS.md]
+approve_existing: true
+
+approval_mode: chat
+auto_create_directories: []
+grant_ttl_hours: 24
+approval_ttl_minutes: 15

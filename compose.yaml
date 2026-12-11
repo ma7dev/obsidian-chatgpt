@@ -1,0 +1,50 @@
+services:
+  vault:
+    build: .
+    restart: unless-stopped
+    command: ["node", "dist/cli.js", "serve", "--config", "/config/server.yaml"]
+    environment:
+      - OAUTH_ISSUER
+      - OAUTH_JWKS_URL
+      - OAUTH_RESOURCE
+      - OAUTH_OWNER_SUBJECT
+      - OAUTH_CLIENT_IDS
+      - TLS_CERT_FILE=/tls/fullchain.pem
+      - TLS_KEY_FILE=/tls/privkey.pem
+    volumes:
+      - ./.state/vault:/vault
+      - ./.state:/state
+      - ./config/server.yaml:/config/server.yaml:ro
+      - ./secrets/tls:/tls:ro
+    ports: ["127.0.0.1:18741:18741"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 768m
+    pids_limit: 128
+  tunnel:
+    profiles: [tunnel]
+    image: cloudflare/cloudflared@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+    command: tunnel --no-autoupdate run --token-file /run/secrets/tunnel-token
+    restart: unless-stopped
+    user: "1000:1000"
+    volumes:
+      - ./secrets/tunnel-token:/run/secrets/tunnel-token:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    pids_limit: 128
+  sync:
+    profiles: [sync]
+    build: ./deploy/sync
+    restart: unless-stopped
+    volumes:
+      - ./.state/vault:/vault
+      - ./.state/sync:/state
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    pids_limit: 128

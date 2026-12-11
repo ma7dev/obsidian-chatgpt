@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.state/
+state/
+secrets/
+*.log
+.DS_Store
+
+config/policy.yaml
+config/gateway-public-key.json
+config/settings.yaml
+
+*.tgz
+config/server.yaml

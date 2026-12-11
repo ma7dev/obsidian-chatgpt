@@ -1,0 +1,92 @@
+import { lstat } from "node:fs/promises";
+import path from "node:path";
+import type { Vault } from "./vault.js";
+
+/** Metadata only; never reads note bodies or follows symlinks. */
+export async function vaultStats(vault: Vault) {
+  const notes = await vault.list();
+  const folders = new Map<string, number>();
+  const largest: { path: string; bytes: number }[] = [];
+  let bytes = 0,
+    skipped = 0;
+  for (const name of notes) {
+    try {
+      const stat = await lstat(await vault.resolve(name));
+      if (!stat.isFile()) throw Error("Not a regular file");
+      bytes += stat.size;
+      const folder = path.posix.dirname(name);
+      folders.set(folder, (folders.get(folder) ?? 0) + 1);
+      largest.push({ path: name, bytes: stat.size });
+      largest.sort((a, b) => b.bytes - a.bytes || a.path.localeCompare(b.path));
+      largest.length = Math.min(largest.length, 10);
+    } catch {
+      skipped++;
+    }
+  }
+  return {
+    notes: notes.length - skipped,
+    bytes,
+    skipped,
+    complete: skipped === 0,
+    folders: [...folders]
+      .slice(0, 100)
+      .map(([path, notes]) => ({ path, notes })),
+    folders_truncated: folders.size > 100,
+    largest,
+    scope: "policy-visible Markdown files; not an atomic snapshot",
+  };
+}
+
+export async function auditInboxNames(
+  vault: Vault,
+  ignoreNames = ["_index.md"],
+) {
+  const { directory, filename, timezone } = vault.settings.capture;
+  const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const parts = filename.split(/(\{date\}|\{time\}|\{title\})/);
+  const pattern = new RegExp(
+    "^" +
+      parts
+        .map((p) =>
+          p === "{date}"
+            ? "(\\d{4}-\\d{2}-\\d{2})"
+            : p === "{time}"
+              ? "([0-2]\\d[0-5]\\d)"
+              : p === "{title}"
+                ? "(.+)"
+                : escape(p),
+        )
+        .join("") +
+      "$",
+  );
+  const tokens = parts.filter((p) => /^\{/.test(p));
+  const notes = (await vault.list()).filter(
+    (n) =>
+      n.startsWith(directory + "/") &&
+      !ignoreNames.includes(path.posix.basename(n)),
+  );
+  const invalid = notes.filter((n) => {
+    const match = pattern.exec(path.posix.basename(n));
+    if (!match) return true;
+    return tokens.some((token, i) => {
+      const value = match[i + 1];
+      if (token === "{time}") return Number(value.slice(0, 2)) > 23;
+      if (token === "{title}") return !value.trim();
+      const date = new Date(value + "T00:00:00Z");
+      return (
+        !Number.isFinite(date.getTime()) ||
+        date.toISOString().slice(0, 10) !== value
+      );
+    });
+  });
+  return {
+    directory,
+    filename,
+    timezone,
+    checked: notes.length,
+    invalid_count: invalid.length,
+    invalid: invalid.slice(0, 100),
+    truncated: invalid.length > 100,
+    ignored_names: ignoreNames,
+  };
+}
