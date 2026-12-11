@@ -41,7 +41,25 @@ test("OAuth requires the configured owner, issuer, resource, expiry and scopes",
       .scope,
     "read-write",
   );
+  assert.equal(
+    (
+      await oauth.verify(
+        await sign({
+          scope: undefined,
+          scp: ["obsidian.read", "obsidian.write"],
+        }),
+      )
+    ).scope,
+    "read-write",
+  );
+  assert.equal(
+    (await oauth.verify(await sign({ scope: undefined, scp: "obsidian.read" })))
+      .scope,
+    "read",
+  );
   for (const claims of [
+    { scope: undefined },
+    { scope: undefined, scp: [1] },
     { aud: "https://mcp.example/anki" },
     { sub: "another-user" },
     { iss: "https://other.example" },

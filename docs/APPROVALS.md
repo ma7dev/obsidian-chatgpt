@@ -36,7 +36,7 @@ policy:
 | Delete | Always request a separate approval bound to that operation and revision |
 | Missing chat identity | No chat grants or approval; automatic creation can still proceed |
 
-An old inbox note does not get edit permission merely because it is in the inbox. Folder grants include descendant folders and allow create/edit only. Successful note writes renew that note's grant; folder grants expire at their recorded deadline. TTLs use server time. Restart the service after changing configuration.
+An old inbox note does not get edit permission merely because it is in the inbox. Folder grants include descendant folders and allow create/edit only. Successful note writes renew that note's grant; folder grants expire at their recorded deadline. TTLs use server time. The HTTPS server applies policy and settings changes on the next request; restart stdio sessions.
 
 ## Chat approval
 

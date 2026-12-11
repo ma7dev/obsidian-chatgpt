@@ -4,7 +4,7 @@ import { MAX_RPC_BYTES } from "./limits.js";
 import { createHash } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
 import { createServer as createHttpsServer } from "node:https";
-import { outside } from "./config.js";
+import { LISTEN_HOSTS, outside } from "./config.js";
 import type { ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { Readable } from "node:stream";
@@ -98,11 +98,6 @@ const http = createHttpsServer(tls, async (req, res) => {
       res.end("Invalid JSON-RPC request");
       return;
     }
-    if (grant.expiresAt <= Date.now()) {
-      res.writeHead(401, { "WWW-Authenticate": oauth.challenge });
-      res.end();
-      return;
-    }
     const actor = createHash("sha256")
       .update(`oauth:${grant.identity}`)
       .update(VAULT_PATH!)
@@ -151,8 +146,8 @@ async function sendResponse(response: Response, res: ServerResponse) {
 }
 http.requestTimeout = 30000;
 const host = process.env.HOST ?? "127.0.0.1";
-if (!["127.0.0.1", "0.0.0.0"].includes(host))
-  throw Error("HOST must be 127.0.0.1 or 0.0.0.0");
+if (!(LISTEN_HOSTS as readonly string[]).includes(host))
+  throw Error(`HOST must be one of ${LISTEN_HOSTS.join(", ")}`);
 http.listen(Number(process.env.PORT ?? "18741"), host, () =>
   console.error(
     `Obsidian vault HTTPS listening on ${host}:${(http.address() as AddressInfo).port}`,

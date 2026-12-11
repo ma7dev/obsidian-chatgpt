@@ -1,4 +1,9 @@
-import { createRemoteJWKSet, customFetch, jwtVerify } from "jose";
+import {
+  createRemoteJWKSet,
+  customFetch,
+  jwtVerify,
+  type JWTPayload,
+} from "jose";
 
 function httpsUrl(value: string | undefined, key: string) {
   const url = new URL(value ?? "");
@@ -11,6 +16,14 @@ function httpsUrl(value: string | undefined, key: string) {
   )
     throw Error(`${key} must be a canonical HTTPS URL`);
   return url;
+}
+
+/** RFC 9068 uses a space-separated `scope`; Okta and Entra issue an `scp` array or string. */
+function tokenScopes(payload: JWTPayload): string[] | undefined {
+  const value = payload.scope ?? payload.scp;
+  if (typeof value === "string") return value.split(/\s+/).filter(Boolean);
+  if (Array.isArray(value) && value.every((s) => typeof s === "string"))
+    return value;
 }
 
 export function configureOAuth(
@@ -61,7 +74,8 @@ export function configureOAuth(
           algorithms: ["RS256", "ES256", "EdDSA"],
           requiredClaims: ["exp", "sub"],
         });
-        if (payload.sub !== owner || typeof payload.scope !== "string") return;
+        const scopes = tokenScopes(payload);
+        if (payload.sub !== owner || !scopes) return;
         if (
           payload.client_id &&
           payload.azp &&
@@ -70,7 +84,6 @@ export function configureOAuth(
           return;
         const client = payload.client_id ?? payload.azp;
         if (typeof client !== "string" || !clients.has(client)) return;
-        const scopes = payload.scope.split(/\s+/);
         if (!scopes.includes("obsidian.read")) return;
         return {
           scope: scopes.includes("obsidian.write")

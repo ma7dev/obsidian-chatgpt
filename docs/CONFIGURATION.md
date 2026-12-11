@@ -2,7 +2,7 @@
 
 Each owner chooses their own folders, timezone and capture format. The public code does not depend on any particular vault layout.
 
-For CLI use, edit the `settings` and `policy` sections in the single generated `config.yaml`. The `server` section selects the vault, state directory, host and port; relative filesystem paths resolve from the config directory. Restart after changes. For advanced direct HTTP/stdio setup, copy `config/settings.example.yaml` to a private file **outside the vault**, edit it and set `SETTINGS_PATH` to its absolute path in the server environment. For Docker, mount the file read-only and use its container path. Restart the service after changes. Do not commit your personal file; `config/settings.yaml` is ignored.
+For CLI use, edit the `settings` and `policy` sections in the single generated `config.yaml`. The `server` section selects the vault, state directory, host and port; relative filesystem paths resolve from the config directory. The HTTPS server reads `policy` and `settings` again on every request, so those changes apply to the next request. Changes to the `server` section or OAuth environment need a restart, and so does a stdio session. For advanced direct HTTP/stdio setup, copy `config/settings.example.yaml` to a private file **outside the vault**, edit it and set `SETTINGS_PATH` to its absolute path in the server environment. For Docker, mount the file read-only and use its container path. Restart the service after changes. Do not commit your personal file; `config/settings.yaml` is ignored.
 
 ```yaml
 version: 1
@@ -56,7 +56,7 @@ Run `npx @ma7dev/obsidian-mcp config validate --config /path/config.yaml` before
 |---|---|
 | `vault` | Required filesystem path to an existing vault |
 | `state` | Required private state path outside the vault |
-| `host` | `127.0.0.1`; explicitly choose `0.0.0.0` for container networking |
+| `host` | `127.0.0.1`; explicitly choose `0.0.0.0` for container networking. IPv6 `::1` and `::` are also accepted |
 | `port` | 18741; integer 1–65535 |
 | `sync_status_file` | Optional external monitor JSON; see [operations](OPERATIONS.md) |
 
