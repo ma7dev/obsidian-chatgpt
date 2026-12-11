@@ -71,11 +71,11 @@ test("OAuth client ids map to their own agent tags on a shared vault", () => {
       alternate_filename: "({agent}) {title}.md",
       agents: {
         "gemini-obsidian-trial": "gemini",
-        "chatgpt-obsidian": "chatgpt",
+        chatgpt: "chatgpt",
       },
     },
   });
-  assert.equal(captureAgent(settings, "chatgpt-obsidian"), "chatgpt");
+  assert.equal(captureAgent(settings, "chatgpt"), "chatgpt");
   assert.equal(captureAgent(settings, "gemini-obsidian-trial"), "gemini");
   assert.equal(captureAgent(settings, "unknown-client"), undefined);
   assert.equal(captureAgent(settings), undefined);

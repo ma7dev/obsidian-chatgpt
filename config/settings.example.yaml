@@ -8,7 +8,7 @@ capture:
   # agent: chatgpt
   # For one OAuth vault shared by several apps:
   # agents:
-  #   chatgpt-obsidian: chatgpt
+  #   chatgpt: chatgpt
   #   gemini-obsidian-trial: gemini
   filename: "{date} {time} {title}.md"
   alternate_filename: "{title}.md"

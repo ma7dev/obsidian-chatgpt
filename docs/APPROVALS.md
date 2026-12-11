@@ -64,7 +64,7 @@ settings:
     filename: "{date} {time} ({agent}) {title}.md"
     alternate_filename: "({agent}) {title}.md"
     agents:
-      chatgpt-obsidian: chatgpt
+      chatgpt: chatgpt
       gemini-obsidian-trial: gemini
 policy:
   write: ["00 inbox/"]
