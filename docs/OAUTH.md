@@ -34,9 +34,38 @@ Keep certificate verification on for every HTTPS hop. If a private CA signs
 the origin certificate, install that CA on the reverse proxy and keep the
 public endpoint on a publicly trusted certificate.
 
+## Owner confirmation page
+
+Deletes and renames need the owner's own confirmation. To offer a link that
+works from any app, create one more Keycloak client just for this page:
+
+1. Create a **confidential** OpenID Connect client, for example
+   `obsidian-approval`, with only the standard flow (authorization code) on.
+   Require PKCE with S256.
+2. Set its only valid redirect URI to the public MCP URL plus
+   `/approve/callback`, for example
+   `https://mcp.example.com/obsidian/approve/callback`.
+3. Make sure ID tokens include `auth_time` (Keycloak does this by default).
+4. Save the client secret in a file outside the vault, readable only by the
+   service. With Compose, save it as `secrets/tls/approval-client-secret`
+   and set `OAUTH_APPROVAL_CLIENT_SECRET_FILE=/tls/approval-client-secret`.
+
+| Variable | Value |
+| --- | --- |
+| `OAUTH_APPROVAL_CLIENT_ID` | The confirmation client ID |
+| `OAUTH_APPROVAL_CLIENT_SECRET_FILE` | Path to the file that holds its secret |
+
+The page always asks the owner to sign in again. It accepts only
+`OAUTH_OWNER_SUBJECT` and a sign-in less than five minutes old. Each link,
+sign-in and form works once. Do not add this client to `OAUTH_CLIENT_IDS`;
+its tokens cannot call MCP tools. Leave both variables unset to turn the page
+off. Owners can still confirm with a form in the app or from the terminal.
+
 ## Configure the edge and verify
 
-Route the public MCP path to the backend `/mcp`. Forward the matching
+Route the public MCP path to the backend `/mcp`. If you use the owner
+confirmation page, also route the public `/obsidian/approve/` path to the
+backend `/approve/`, and pass `Cookie` and `Origin` through. Forward the matching
 `/.well-known/oauth-protected-resource/obsidian` path as-is. Preserve
 `Authorization`, `MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name` and
 `WWW-Authenticate`. Avoid caching these routes. Limit request rates and log

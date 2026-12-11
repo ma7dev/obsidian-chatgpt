@@ -1,6 +1,6 @@
 # Chat-scoped permissions
 
-YAML defines owner-controlled limits. SQLite remembers chat grants, exact pending operations, receipts and audit events outside the vault. Chat approval is **reported by the trusted host**, not independently verified human consent. A token holder or malicious host can report approval; this is not a defense against either.
+YAML defines owner-controlled limits. SQLite remembers chat grants, exact pending operations, receipts and audit events outside the vault. Chat approval for creates and edits is **reported by the trusted host**, not independently verified human consent. A token holder or malicious host can report approval; this is not a defense against either. Deletes and renames are different: only the owner can confirm them (see [Owner confirmation](#owner-confirmation-for-deletes-and-renames)).
 
 ## Configure
 
@@ -33,7 +33,7 @@ policy:
 | Edit a note created or approved in this chat | Allowed while its note grant is valid |
 | Create/edit under a chat folder grant | Allowed while the folder grant is valid |
 | Other create/edit | Return `approval_required`; leave the file unchanged |
-| Delete | Always request a separate approval bound to that operation and revision |
+| Delete or rename | Always needs the owner's own confirmation for that exact operation and revision |
 | Missing chat identity | No chat grants or approval; automatic creation can still proceed |
 
 An old inbox note does not get edit permission merely because it is in the inbox. Folder grants include descendant folders and allow create/edit only. Successful note writes renew that note's grant; folder grants expire at their recorded deadline. TTLs use server time. The HTTPS server applies policy and settings changes on the next request; restart stdio sessions.
@@ -41,13 +41,25 @@ An old inbox note does not get edit permission merely because it is in the inbox
 ## Chat approval
 
 1. A blocked operation returns an `approval_id`, action and target. ChatGPT describes the requested change and asks the user in chat.
-2. Only after explicit approval, the host calls `approve_operation_tool` with that ID and `approve: true`. Rejection permanently marks that operation rejected.
+2. Only after explicit approval, the host calls `approve_operation_tool` with that ID and `approve: true`. Rejection permanently marks that operation rejected. This tool can reject a delete or rename, but it can never approve one.
 3. The server rechecks token, policy, revision, identity and expiry, then claims the operation once and applies its stored arguments.
 4. `request_folder_access_tool` requests a create/edit grant for one directory. It goes through the same approval flow; it never grants deletion.
 
 For HTTPS, the server binds grants to the verified issuer, user and OAuth client ID, vault path and host-provided chat metadata. Refreshing an OAuth token keeps the same actor identity. The server trusts the authenticated app to report chat identity faithfully. Absent, empty or oversized session metadata fails closed for chat grants.
 
 Policy and settings fingerprints invalidate prior grants and pending approvals when configuration changes. Returning to exactly the same configuration can make an unexpired grant applicable again. There is no inference that a transport connection is a chat, and no global shared-chat fallback. Clients without host session metadata cannot retain chat grants. The explicit `missing_chat_approval: operation` option permits single-operation approval without grants; the default is `deny`. See [client connections](CLIENTS.md).
+
+## Owner confirmation for deletes and renames
+
+A model cannot approve a delete or a rename by itself. The server asks the owner in one of three ways:
+
+1. **Confirmation form.** If the app supports MCP form elicitation, it shows a "Yes, do this" form that names the note (and, for renames, every file that changes). Confirming runs the change. Declining, or submitting with the box unchecked, rejects it for good. Cancelling leaves it pending.
+2. **Confirmation page.** Otherwise the result includes a `confirmation_url`. The owner opens it, signs in again with Keycloak, and presses Confirm or Reject. The page only accepts the owner's account (`OAUTH_OWNER_SUBJECT`) and a sign-in less than five minutes old. Set it up as described in [OAuth](OAUTH.md#owner-confirmation-page). Without that setup there is no link.
+3. **Terminal.** On the server, run the `terminal_command` from the result, `obsidian-mcp operations approve --id OPERATION_ID`. Add `--reject` to reject it. With Docker, run it inside the container.
+
+After a confirmation, the model repeats the exact same call, and the change runs once. A confirmation counts only for that operation and only within `approval_ttl_minutes`. If the note changes, it is a new operation and needs a new confirmation.
+
+The form is shown by your app. It proves the app asked you, but a modified or malicious app could fake the answer. The confirmation page and the terminal do not depend on the app: the page checks a fresh owner sign-in, and the terminal needs server access. Use one of these when you do not trust the app.
 
 ## Deterministic state and recovery
 

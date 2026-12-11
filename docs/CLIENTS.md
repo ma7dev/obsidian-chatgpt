@@ -37,6 +37,6 @@ A connection is not a conversation. No process ID, HTTP connection, or client na
 | No conversation metadata | Reads and configured automatic captures work. Other operations fail closed by default. |
 | Explicit per-operation fallback | Set `policy.missing_chat_approval: operation` to permit exact-operation approval with no reusable grants. |
 
-The fallback is opt-in. Each edit/delete requires a new explicit user approval for its exact arguments and revision. Folder grants remain unavailable without conversation identity. Approval is still reported by the trusted client/model, not a signed human-consent receipt. Grant read-only OAuth scope by default. A rejected, expired, or uncertain operation is not silently retried.
+The fallback is opt-in. Each edit requires a new explicit user approval for its exact arguments and revision. Folder grants remain unavailable without conversation identity. Edit approval is still reported by the trusted client/model, not a signed human-consent receipt. Deletes and renames always need the owner's own confirmation, through an MCP form, the confirmation page or the terminal; see [owner confirmation](APPROVALS.md#owner-confirmation-for-deletes-and-renames). Grant read-only OAuth scope by default. A rejected, expired, or uncertain operation is not silently retried.
 
 Both HTTP and stdio accept the provider-neutral metadata extension. Do not put conversation identifiers in model-facing tool arguments. Static headers or a permanent stdio process identifier are unsuitable substitutes for per-conversation metadata.

@@ -11,6 +11,7 @@ Use the CLI on the machine that owns the vault. Add `--config /path/config.yaml`
 | `permissions revoke --id ID` | Revoke the listed grant and record an audit event |
 | `operations list` | List up to 1,000 operations without note bodies |
 | `operations inspect --id ID` | Inspect the intended content, receipt and audit events; output is private |
+| `operations approve --id ID [--reject]` | Confirm (or reject) one pending delete or rename as the owner; the assistant then repeats the same call. Safe while the API runs |
 | `operations reconcile --id ID --outcome applied --offline` | Verify disk evidence before recording a completed operation |
 | `operations reconcile --id ID --outcome not-applied --offline` | Verify unchanged content before cancelling an operation |
 | `trash list` | List recovery copies |

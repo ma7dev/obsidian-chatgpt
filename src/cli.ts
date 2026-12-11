@@ -15,6 +15,7 @@ const help = `Obsidian MCP — Node.js 24+
   obsidian-mcp permissions list | revoke --id GRANT_ID
   obsidian-mcp permissions explain --path Inbox/Note.md --action create|edit|delete [--actor HASH --chat HASH --token-scope read-write]
   obsidian-mcp operations list | inspect --id OPERATION_ID
+  obsidian-mcp operations approve --id OPERATION_ID [--reject]
   obsidian-mcp operations reconcile --id OPERATION_ID --outcome applied|not-applied --offline
   obsidian-mcp trash list | restore --id RECOVERY_ID --offline
   obsidian-mcp locks clear --name write.lock|capture.lock --offline
@@ -39,6 +40,7 @@ async function main() {
       actor: { type: "string" },
       chat: { type: "string" },
       offline: { type: "boolean" },
+      reject: { type: "boolean" },
       outcome: { type: "string" },
       "token-scope": { type: "string" },
       help: { type: "boolean", short: "h" },
@@ -63,6 +65,7 @@ async function main() {
       "permissions explain",
       "operations list",
       "operations inspect",
+      "operations approve",
       "operations reconcile",
       "trash list",
       "trash restore",

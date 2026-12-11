@@ -40,9 +40,44 @@ export async function startMcp(
   const key = readFileSync(keyPath);
   const { privateKey, publicKey } = await generateKeyPair("ES256");
   const jwk = { ...(await exportJWK(publicKey)), kid: "fixture", alg: "ES256" };
-  const keys = createServer({ cert, key }, (_req, res) => {
-    res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ keys: [jwk] }));
+  const idp = { tokenRequests: [], claims: {} };
+  const keys = createServer({ cert, key }, async (req, res) => {
+    const json = (value) => {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(value));
+    };
+    if (req.url === "/.well-known/openid-configuration")
+      return json({
+        issuer,
+        authorization_endpoint: `${issuer}/auth`,
+        token_endpoint: `${issuer}/token`,
+        jwks_uri: `${issuer}/jwks`,
+      });
+    if (req.url === "/token") {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      const form = new URLSearchParams(body);
+      idp.tokenRequests.push({
+        authorization: req.headers.authorization,
+        form,
+      });
+      const now = Math.floor(Date.now() / 1000);
+      return json({
+        id_token: await new SignJWT({
+          iss: issuer,
+          aud: "approval",
+          sub: "owner",
+          nonce: idp.nonce,
+          auth_time: now,
+          iat: now,
+          exp: now + 60,
+          ...idp.claims,
+        })
+          .setProtectedHeader({ alg: "ES256", kid: jwk.kid })
+          .sign(privateKey),
+      });
+    }
+    json({ keys: [jwk] });
   });
   keys.listen(0, "127.0.0.1");
   await once(keys, "listening");
@@ -115,6 +150,7 @@ export async function startMcp(
               status: res.statusCode,
               headers: res.headers,
               json: () => JSON.parse(data),
+              text: () => data,
             });
           } catch (error) {
             reject(error);
@@ -155,5 +191,14 @@ export async function startMcp(
             : params,
       }),
     });
-  return { sign, send, rpc, port, resource, logs, stderr: () => stderr };
+  return {
+    sign,
+    send,
+    rpc,
+    port,
+    resource,
+    logs,
+    idp,
+    stderr: () => stderr,
+  };
 }

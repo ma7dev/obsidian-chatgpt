@@ -41,7 +41,7 @@ or OpenAI.
 | `get_backlinks_tool` | Find notes linking to a given `path` | 100 matches, 32 MiB read budget; skips oversized notes; includes frontmatter links; reference-style links are unsupported |
 | `audit_inbox_names_tool` | Find filenames that do not match the configured capture template, including nested inbox folders | First 100 violations; ignores `_index.md` by default; pass `ignore_names: []` to include it |
 
-These tools require authentication, accept OAuth read scope and never modify notes. They see only notes allowed by the server policy. Inspect `complete`, `skipped` and truncation fields before treating results as exhaustive. All vault listings retain the existing 10,000-note safety limit. Naming audits use YAML settings, not a fixed folder or timezone.
+These tools require authentication, accept OAuth read scope and never modify notes. They see only notes allowed by the server policy. Inspect `complete`, `skipped` and truncation fields before treating results as exhaustive. All vault listings stop at the `limits.max_notes` safety limit (100,000 by default). Naming audits use YAML settings, not a fixed folder or timezone.
 
 | Tool | Behavior |
 |---|---|
@@ -49,7 +49,7 @@ These tools require authentication, accept OAuth read scope and never modify not
 | `get_note_properties_tool` | Bounded frontmatter properties with revision-pinned pagination |
 | `update_note_properties_tool` | Set/remove YAML properties, preserving body and comments; exact revision and normal edit permissions |
 | `prepare_rename_note_tool` | Generate destination from YAML naming rules; preview all affected Markdown paths without editing notes |
-| `apply_rename_note_tool` | Always request explicit approval for the exact prepared multi-file change |
+| `apply_rename_note_tool` | Always needs the owner's own confirmation for the exact prepared multi-file change; see [owner confirmation](docs/APPROVALS.md#owner-confirmation-for-deletes-and-renames) |
 
 Metadata uses selected MIT-licensed upstream modules; see [provenance](NOTICE.md). Metadata parsing rejects lines over 8,192 characters promptly; text search and ordinary reads still support those notes. Rename requires a complete scan of policy-visible Markdown (maximum 32 MiB, 100 changed files, 8 MiB plan) and fails if any required note cannot be parsed or written. It repairs supported Markdown/wikilinks and frontmatter links, including relative links in the moved note. It does **not** repair Canvas, Bases, reference-style Markdown or links outside the read scope. Preview that scope before approval. It is a recoverable sequence of writes, not an atomic cross-file transaction. External editors and Sync do not share the server lock.
 

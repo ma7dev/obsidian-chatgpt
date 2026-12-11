@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, rm, writeFile, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
+import { createHash } from "node:crypto";
 import { startMcp, protocolVersion } from "./fixtures/https-mcp.mjs";
 
 test("HTTPS MCP requires modern framing and an OAuth token for this vault", async (t) => {
@@ -146,4 +147,176 @@ test("HTTPS MCP requires modern framing and an OAuth token for this vault", asyn
       (e) => /^[a-f0-9]{12}$/.test(e.actor) && typeof e.ms === "number",
     ),
   );
+});
+
+test("HTTPS confirmation page accepts only a fresh owner sign-in for one delete", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "obsidian-https-approve-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const vault = join(dir, "vault");
+  const policy = join(dir, "policy.yaml");
+  const secretFile = join(dir, "approval-secret");
+  await mkdir(vault);
+  await writeFile(join(vault, "Doomed.md"), "Synthetic doomed note");
+  await writeFile(secretFile, "approval-secret\n");
+  await writeFile(
+    policy,
+    'version: 1\nread: ["*"]\nwrite: ["*"]\ndeny: []\ndeny_write_names: []\napproval_mode: chat\nmissing_chat_approval: operation\n',
+  );
+  const { rpc, send, sign, resource, idp, stderr } = await startMcp(t, dir, {
+    VAULT_PATH: vault,
+    PLUGIN_JOURNAL_PATH: join(dir, "journal"),
+    POLICY_PATH: policy,
+    OAUTH_APPROVAL_CLIENT_ID: "approval",
+    OAUTH_APPROVAL_CLIENT_SECRET_FILE: secretFile,
+  });
+  const rw = await sign();
+  const call = async (name, args) =>
+    (await rpc(rw, "tools/call", { name, arguments: args })).json().result;
+  const remove = async () => {
+    const { revision } = (await call("read_note_tool", { path: "Doomed.md" }))
+      .structuredContent;
+    return call("delete_note_tool", {
+      path: "Doomed.md",
+      expected_revision: revision,
+    });
+  };
+  const pending = (await remove()).structuredContent;
+  assert.equal(pending.status, "approval_required");
+  const id = pending.approval_id;
+  assert.equal(pending.confirmation_url, `${resource}/approve/${id}`);
+  const refused = await call("approve_operation_tool", {
+    approval_id: id,
+    approve: true,
+  });
+  assert.equal(refused.isError, true);
+
+  assert.equal((await send("/approve/nope", { method: "GET" })).status, 404);
+  assert.equal(
+    (await send(`/approve/${"f".repeat(64)}`, { method: "GET" })).status,
+    404,
+  );
+  const login = async () => {
+    const r = await send(`/approve/${id}`, { method: "GET" });
+    assert.equal(r.status, 302);
+    const location = new URL(r.headers.location);
+    idp.nonce = location.searchParams.get("nonce");
+    return {
+      location,
+      state: location.searchParams.get("state"),
+      setCookie: r.headers["set-cookie"][0],
+      cookie: r.headers["set-cookie"][0].split(";")[0],
+    };
+  };
+  const callback = (state, cookie) =>
+    send(`/approve/callback?code=fixture-code&state=${state}`, {
+      method: "GET",
+      headers: cookie ? { Cookie: cookie } : {},
+    });
+
+  const first = await login();
+  assert.equal(first.location.pathname, "/auth");
+  assert.equal(first.location.searchParams.get("client_id"), "approval");
+  assert.equal(
+    first.location.searchParams.get("redirect_uri"),
+    `${resource}/approve/callback`,
+  );
+  assert.equal(first.location.searchParams.get("prompt"), "login");
+  assert.equal(
+    first.location.searchParams.get("code_challenge_method"),
+    "S256",
+  );
+  assert.match(first.setCookie, /Path=\/obsidian\/approve;/);
+  assert.match(first.setCookie, /Secure; HttpOnly; SameSite=Lax/);
+  assert.equal(
+    (await callback(first.state, "__Secure-obsidian_login=wrong")).status,
+    400,
+  );
+  assert.equal((await callback(first.state, first.cookie)).status, 400);
+  assert.equal(idp.tokenRequests.length, 0);
+
+  const now = Math.floor(Date.now() / 1000);
+  for (const claims of [
+    { sub: "intruder" },
+    { auth_time: now - 600 },
+    { nonce: "replayed" },
+    { aud: "fixture" },
+  ]) {
+    idp.claims = claims;
+    const attempt = await login();
+    assert.equal((await callback(attempt.state, attempt.cookie)).status, 403);
+  }
+  idp.claims = {};
+
+  const confirmPage = async () => {
+    const attempt = await login();
+    const page = await callback(attempt.state, attempt.cookie);
+    assert.equal(page.status, 200);
+    return {
+      page,
+      token: /name="token" value="([^"]+)"/.exec(page.text())[1],
+      cookie: page.headers["set-cookie"]
+        .find((c) => c.startsWith("__Secure-obsidian_confirm="))
+        .split(";")[0],
+      challenge: attempt.location.searchParams.get("code_challenge"),
+    };
+  };
+  const decide = (token, headers) =>
+    send(`/approve/${id}`, {
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        ...headers,
+      },
+      body: `token=${token}&decision=confirm`,
+    });
+
+  const missingCookie = await confirmPage();
+  assert.match(missingCookie.page.text(), /Delete &quot;Doomed.md&quot;\?/);
+  assert.match(
+    missingCookie.page.headers["content-security-policy"],
+    /frame-ancestors 'none'/,
+  );
+  assert.equal(missingCookie.page.headers["x-frame-options"], "DENY");
+  const tokenRequest = idp.tokenRequests.at(-1);
+  assert.equal(
+    tokenRequest.authorization,
+    `Basic ${Buffer.from("approval:approval-secret").toString("base64")}`,
+  );
+  assert.equal(
+    createHash("sha256")
+      .update(tokenRequest.form.get("code_verifier"))
+      .digest("base64url"),
+    missingCookie.challenge,
+  );
+  assert.equal(
+    (
+      await decide(missingCookie.token, {
+        Origin: "https://untrusted.example",
+        Cookie: missingCookie.cookie,
+      })
+    ).status,
+    403,
+  );
+  assert.equal(
+    (await decide(missingCookie.token, { Cookie: missingCookie.cookie }))
+      .status,
+    403,
+  );
+  assert.equal(
+    (await decide(missingCookie.token, { Origin: "https://mcp.example" }))
+      .status,
+    400,
+  );
+  assert.equal((await remove()).structuredContent.status, "approval_required");
+
+  const valid = await confirmPage();
+  const headers = { Origin: "https://mcp.example", Cookie: valid.cookie };
+  const done = await decide(valid.token, headers);
+  assert.equal(done.status, 200);
+  assert.match(done.text(), /Confirmed/);
+  assert.equal((await decide(valid.token, headers)).status, 400);
+  assert.equal((await remove()).structuredContent.deleted, true);
+  assert.deepEqual(await readdir(vault), []);
+  assert.equal((await send(`/approve/${id}`, { method: "GET" })).status, 404);
+  for (const secret of [id, "Doomed.md", "approval-secret", "fixture-code"])
+    assert.ok(!stderr().includes(secret), `log leaked ${secret}`);
 });

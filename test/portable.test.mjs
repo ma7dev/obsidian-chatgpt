@@ -83,3 +83,125 @@ test("CLI stdio reads shared YAML and isolates neutral conversation metadata per
   });
   assert.equal(again.status, "approval_required");
 });
+test("CLI stdio deletes need owner confirmation by elicitation form or terminal", async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "obsidian-owner-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const vault = path.join(dir, "vault"),
+    config = path.join(dir, "config.yaml");
+  await fs.mkdir(path.join(vault, "Inbox"), { recursive: true });
+  for (const name of ["A", "B", "C", "D", "E"])
+    await fs.writeFile(path.join(vault, "Inbox", `${name}.md`), name);
+  execFileSync(
+    process.execPath,
+    ["dist/cli.js", "init", "--vault", vault, "--config", config, "--write"],
+    { stdio: "pipe" },
+  );
+  const c = parse(await fs.readFile(config, "utf8"));
+  c.policy.missing_chat_approval = "operation";
+  await fs.writeFile(config, stringify(c));
+  const connect = async (capabilities) => {
+    const client = new Client(
+      { name: "owner-client", version: "1" },
+      { capabilities, versionNegotiation: { mode: { pin: "2026-07-28" } } },
+    );
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: [
+        path.resolve("dist/cli.js"),
+        "serve",
+        "--config",
+        config,
+        "--transport",
+        "stdio",
+      ],
+      stderr: "pipe",
+    });
+    t.after(() => client.close());
+    return { client, connected: client.connect(transport) };
+  };
+  const remove = async (client, name) => {
+    const read = await client.callTool({
+      name: "read_note_tool",
+      arguments: { path: `Inbox/${name}.md` },
+    });
+    return client.callTool({
+      name: "delete_note_tool",
+      arguments: {
+        path: `Inbox/${name}.md`,
+        expected_revision: read.structuredContent.revision,
+      },
+    });
+  };
+  const exists = (name) =>
+    fs.stat(path.join(vault, "Inbox", `${name}.md`)).then(
+      () => true,
+      () => false,
+    );
+  const prompts = [];
+  let answer;
+  const form = await connect({ elicitation: { form: {} } });
+  form.client.setRequestHandler("elicitation/create", async (request) => {
+    prompts.push(request.params.message);
+    return answer;
+  });
+  await form.connected;
+  answer = { action: "accept", content: { confirm: true } };
+  assert.equal(
+    (await remove(form.client, "A")).structuredContent.deleted,
+    true,
+  );
+  assert.match(prompts[0], /Delete "Inbox\/A\.md"\?/);
+  assert.equal(await exists("A"), false);
+  answer = { action: "decline" };
+  assert.equal(
+    (await remove(form.client, "B")).structuredContent.status,
+    "rejected",
+  );
+  answer = { action: "accept", content: { confirm: true } };
+  const again = await remove(form.client, "B");
+  assert.equal(again.isError, true);
+  assert.match(again.content[0].text, /rejected/);
+  answer = { action: "accept", content: { confirm: false } };
+  assert.equal(
+    (await remove(form.client, "C")).structuredContent.status,
+    "rejected",
+  );
+  answer = { action: "cancel" };
+  const cancelled = (await remove(form.client, "D")).structuredContent;
+  assert.equal(cancelled.status, "approval_required");
+  assert.equal(cancelled.confirmation_url, undefined);
+  assert.equal(await exists("B"), true);
+  assert.equal(await exists("C"), true);
+  assert.equal(await exists("D"), true);
+  const plain = await connect({});
+  await plain.connected;
+  const pending = (await remove(plain.client, "E")).structuredContent;
+  assert.equal(pending.status, "approval_required");
+  const refused = await plain.client.callTool({
+    name: "approve_operation_tool",
+    arguments: { approval_id: pending.approval_id, approve: true },
+  });
+  assert.equal(refused.isError, true);
+  const approved = JSON.parse(
+    execFileSync(
+      process.execPath,
+      [
+        "dist/cli.js",
+        "operations",
+        "approve",
+        "--id",
+        pending.approval_id,
+        "--config",
+        config,
+      ],
+      { encoding: "utf8" },
+    ),
+  );
+  assert.equal(approved.decision, "confirm");
+  assert.equal(await exists("E"), true);
+  assert.equal(
+    (await remove(plain.client, "E")).structuredContent.deleted,
+    true,
+  );
+  assert.equal(await exists("E"), false);
+});

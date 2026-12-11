@@ -7,6 +7,7 @@
 - Add unauthenticated `GET /healthz` and a Docker health check.
 - Log one JSON line per HTTPS request and tool call to stderr, with no note content, paths or error text. `AUDIT_LOG=off` disables it.
 - Accept `scp` scope claims and IPv6 listen hosts.
+- Deletes and renames now need the owner's own confirmation. A model can no longer approve them with `approve_operation_tool`; it can only reject them. Owners confirm through an MCP form in apps that support it, an optional signed-in confirmation page (`OAUTH_APPROVAL_CLIENT_ID`, `OAUTH_APPROVAL_CLIENT_SECRET_FILE`; fresh Keycloak sign-in under five minutes old), or `obsidian-mcp operations approve --id`. Hosts that auto-approved deletes must now ask the owner.
 - The npm auto-updater now updates HTTPS/OAuth deployments. Its in-container probe checks liveness and OAuth enforcement without credentials, and a failed probe rolls back.
 
 - Require MCP `2026-07-28` for HTTP and stdio. Retire the legacy Sites gateway and local token commands.

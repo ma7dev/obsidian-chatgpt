@@ -10,6 +10,11 @@ import type { Settings } from "./settings.js";
 import { Permissions, type Operation } from "./permissions.js";
 import { Vault } from "./vault.js";
 import { health } from "./health.js";
+import {
+  describeOwnerOperation,
+  findPendingOwnerOperation,
+  recordOwnerDecision,
+} from "./owner-confirmation.js";
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 type Context = {
   vault: string;
@@ -83,6 +88,24 @@ export async function operator(
     return {
       ...(await vault.write(r.path, r.content, undefined, true)),
       restored_from: args.id,
+    };
+  }
+  if (command === "operations approve") {
+    const op = findPendingOwnerOperation(journal, args.id ?? "");
+    if (!op)
+      throw Error(
+        "No pending delete or rename with that ID; it may have expired",
+      );
+    const decision = args.reject ? "reject" : "confirm";
+    recordOwnerDecision(journal, op.id, decision, "terminal");
+    return {
+      id: op.id,
+      decision,
+      summary: describeOwnerOperation(op),
+      next:
+        decision === "confirm"
+          ? "Ask the assistant to repeat the same request within the approval time limit."
+          : "The request will not run.",
     };
   }
   if (command === "permissions explain") {

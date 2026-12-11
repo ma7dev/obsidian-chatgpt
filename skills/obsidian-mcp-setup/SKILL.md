@@ -38,7 +38,7 @@ Do not infer a chat identity from an HTTP connection, stdio process or client na
 
 For MCP 2026-07-28, verify `server/discover` and tool listing through the actual connection. Confirm legacy initialization is rejected.
 
-Use a disposable synthetic vault for development (`npm test`, and `npm run test:package` when packaging changes). On the chosen deployment, check unauthenticated rejection, authenticated version/health and a bounded read first. If writes are in scope, create one clearly identified synthetic note, read it, edit with the returned revision, and confirm the result. Test cross-chat isolation and deletion approval without treating a host prompt as permission to bypass the gate. Follow the host's actual approval mechanism.
+Use a disposable synthetic vault for development (`npm test`, and `npm run test:package` when packaging changes). On the chosen deployment, check unauthenticated rejection, authenticated version/health and a bounded read first. If writes are in scope, create one clearly identified synthetic note, read it, edit with the returned revision, and confirm the result. Test cross-chat isolation and deletion confirmation without treating a host prompt as permission to bypass the gate; only the owner can confirm deletes and renames. Follow the host's actual approval mechanism.
 
 Report each layer separately: protocol tests, signed-in client connection, filesystem save and device Sync. A running Sync process does not prove delivery; verify a synthetic note on another device and an edit back before claiming a round trip. Do not start a second Sync process against the same vault/state.
 

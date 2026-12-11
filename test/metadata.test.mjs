@@ -17,6 +17,8 @@ import {
 } from "../dist/rename.js";
 import { Permissions } from "../dist/permissions.js";
 import { createServer } from "../dist/factory.js";
+import { operator } from "../dist/operator.js";
+import { parseSettings } from "../dist/settings.js";
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 const policy = {
@@ -271,10 +273,30 @@ test("real MCP property update and rename require exact approvals, and rename re
   const approval = await call("apply_rename_note_tool", args);
   assert.equal(approval.status, "approval_required");
   assert.deepEqual(approval.affected_paths, ["Old.md", "Ref.md"]);
-  const result = await call("approve_operation_tool", {
-    approval_id: approval.approval_id,
-    approve: true,
+  assert.equal(approval.confirmation_url, undefined);
+  assert.equal(
+    approval.terminal_command,
+    `obsidian-mcp operations approve --id ${approval.approval_id}`,
+  );
+  const refused = await client.callTool({
+    name: "approve_operation_tool",
+    arguments: { approval_id: approval.approval_id, approve: true },
   });
+  assert.equal(refused.isError, true);
+  assert.match(refused.content[0].text, /owner's own confirmation/);
+  const confirmed = await operator(
+    "operations approve",
+    { id: approval.approval_id },
+    {
+      vault: v.root,
+      state: path.dirname(v.journal),
+      policy,
+      settings: parseSettings({}),
+    },
+  );
+  assert.equal(confirmed.decision, "confirm");
+  assert.match(confirmed.summary, /Rename "Old.md" to "New.md"/);
+  const result = await call("apply_rename_note_tool", args);
   assert.equal(result.path, "New.md");
   assert.equal((await call("apply_rename_note_tool", args)).replayed, true);
 });

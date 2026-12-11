@@ -14,6 +14,7 @@ import { pipeline } from "node:stream/promises";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { createServer } from "./factory.js";
 import { configureOAuth } from "./oauth-resource.js";
+import { configureApprovalPage } from "./approval-page.js";
 import {
   identityPrefix,
   logEvent,
@@ -37,6 +38,14 @@ const tls = {
   key: readFileSync(TLS_KEY_FILE),
   minVersion: "TLSv1.2" as const,
 };
+if (process.env.OAUTH_APPROVAL_CLIENT_SECRET_FILE)
+  outside(vault, process.env.OAUTH_APPROVAL_CLIENT_SECRET_FILE);
+const approvalPage = configureApprovalPage({
+  env: process.env,
+  journal: process.env.PLUGIN_JOURNAL_PATH!,
+  resource: oauth.metadata.resource,
+  owner: process.env.OAUTH_OWNER_SUBJECT!.trim(),
+});
 const origin = new URL(oauth.metadata.resource).origin;
 const routeName = (url: string | undefined) =>
   url === "/mcp"
@@ -45,7 +54,9 @@ const routeName = (url: string | undefined) =>
       ? "healthz"
       : url === oauth.metadataPath
         ? "metadata"
-        : "other";
+        : url?.startsWith("/approve/")
+          ? "approve"
+          : "other";
 const http = createHttpsServer(tls, async (req, res) => {
   const started = Date.now();
   const entry: Record<string, LogValue> = { route: routeName(req.url) };
@@ -81,6 +92,13 @@ const http = createHttpsServer(tls, async (req, res) => {
   if (req.method === "GET" && req.url === oauth.metadataPath) {
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify(oauth.metadata));
+    return;
+  }
+  try {
+    if (approvalPage && (await approvalPage.handle(req, res, origin))) return;
+  } catch {
+    if (!res.headersSent) res.writeHead(500);
+    res.end();
     return;
   }
   const token = /^Bearer ([^\s]+)$/i.exec(req.headers.authorization ?? "")?.[1];
@@ -151,6 +169,7 @@ const http = createHttpsServer(tls, async (req, res) => {
           actor,
           conversationIdentity(body.params?._meta),
           grant.scope === "read",
+          approvalPage?.url,
         ),
       {
         legacy: "reject",

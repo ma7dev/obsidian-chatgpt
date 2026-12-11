@@ -4,6 +4,10 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import type { Policy } from "./policy.js";
 import { NotAppliedError } from "./locks.js";
+import {
+  OWNER_CONFIRMED_ACTIONS,
+  OWNER_CONFIRMED_EVENT,
+} from "./owner-confirmation.js";
 const canonical = (v: any): any =>
   Array.isArray(v)
     ? v.map(canonical)
@@ -128,9 +132,20 @@ export class Permissions {
           ? op.path.slice(0, -"/capture.md".length)
           : op.path,
       ...(op.action === "create" ? { title: op.args.title } : {}),
-      message:
-        "Ask the user in chat. Call approve_operation_tool only after explicit approval. Folder approval permits create/edit, never delete.",
+      message: OWNER_CONFIRMED_ACTIONS.includes(op.action)
+        ? "Only the owner can confirm this. The model cannot approve it. After the owner confirms, repeat the exact same call."
+        : "Ask the user in chat. Call approve_operation_tool only after explicit approval. Folder approval permits create/edit, never delete.",
     };
+  }
+  ownerConfirmed(id: string) {
+    const ttl = (this.policy.approval_ttl_minutes ?? 15) * 60000;
+    return Boolean(
+      this.db
+        .prepare(
+          "SELECT 1 FROM events WHERE operation=? AND event LIKE ? AND at>?",
+        )
+        .get(id, `${OWNER_CONFIRMED_EVENT}:%`, this.now() - ttl),
+    );
   }
   receipt(op: Operation) {
     const row = this.db
@@ -154,7 +169,12 @@ export class Permissions {
       throw Error("Folder grants require conversation identity");
     const canApprove =
       Boolean(this.chat) || this.policy.missing_chat_approval === "operation";
-    const allowed = this.allowed(op);
+    const needsOwner = OWNER_CONFIRMED_ACTIONS.includes(op.action);
+    if (needsOwner && approval)
+      throw Error(
+        "Deletes and renames need the owner's own confirmation; a reported chat approval is not enough",
+      );
+    const allowed = needsOwner ? this.ownerConfirmed(id) : this.allowed(op);
     const expires =
       this.now() + (this.policy.approval_ttl_minutes ?? 15) * 60000;
     // Reopening needs a fresh approval; an expired approval ID is never honored.
@@ -200,7 +220,14 @@ export class Permissions {
       .run(id, this.now());
     if (claimed.changes !== 1)
       throw Error("Approval expired or operation already claimed");
-    this.event(id, allowed ? "policy_allowed" : "chat_approval_reported");
+    this.event(
+      id,
+      needsOwner
+        ? "owner_confirmation_used"
+        : allowed
+          ? "policy_allowed"
+          : "chat_approval_reported",
+    );
     try {
       const result = await run();
       this.db.exec("BEGIN IMMEDIATE");
@@ -238,6 +265,11 @@ export class Permissions {
       !row
     )
       throw Error("Invalid, expired or wrong-chat approval");
+    const op: Operation = JSON.parse(row.payload);
+    if (approve && OWNER_CONFIRMED_ACTIONS.includes(op.action))
+      throw Error(
+        "Deletes and renames need the owner's own confirmation through the confirmation form, the confirmation page, or the terminal. approve_operation_tool can only reject them.",
+      );
     if (!approve) {
       this.db
         .prepare(
@@ -247,6 +279,6 @@ export class Permissions {
       this.event(id, "rejected");
       return null;
     }
-    return JSON.parse(row.payload);
+    return op;
   }
 }

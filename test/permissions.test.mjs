@@ -5,6 +5,10 @@ import os from "node:os";
 import path from "node:path";
 import { Permissions } from "../dist/permissions.js";
 import { NotAppliedError } from "../dist/locks.js";
+import {
+  findPendingOwnerOperation,
+  recordOwnerDecision,
+} from "../dist/owner-confirmation.js";
 const policy = {
   version: 1,
   read: ["*"],
@@ -145,6 +149,58 @@ test("Expired and not-applied operations reopen only with a fresh approval", asy
   const del = op("delete", "Other/a.md", { revision: "v2" });
   s.approval((await s.execute(del, run)).approval_id, false);
   await assert.rejects(s.execute(del, run), /rejected/);
+});
+test("Deletes and renames run only after a fresh owner confirmation, never a reported chat approval", async (t) => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "permissions-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  let now = Date.now();
+  const s = new Permissions(dir, "a", "chat", policy, () => now);
+  t.after(() => s.close());
+  let writes = 0;
+  const run = async () => ({ saved: true, path: "Other/a.md", n: ++writes });
+  const del = op("delete", "Other/a.md", { revision: "v1" });
+  const pending = await s.execute(del, run);
+  assert.equal(pending.status, "approval_required");
+  assert.match(pending.message, /Only the owner/);
+  assert.throws(() => s.approval(pending.approval_id, true), /owner's own/);
+  await assert.rejects(
+    s.execute(del, run, pending.approval_id),
+    /owner's own confirmation/,
+  );
+  assert.equal(writes, 0);
+  assert.equal(findPendingOwnerOperation(dir, "f".repeat(64), now), undefined);
+  assert.throws(
+    () => recordOwnerDecision(dir, "f".repeat(64), "confirm", "terminal", now),
+    /No pending/,
+  );
+  const edit = op("edit", "Other/a.md", { revision: "v1" });
+  const editPending = await s.execute(edit, run);
+  assert.equal(
+    findPendingOwnerOperation(dir, editPending.approval_id, now),
+    undefined,
+  );
+  assert.throws(
+    () =>
+      recordOwnerDecision(dir, editPending.approval_id, "confirm", "web", now),
+    /No pending/,
+  );
+  recordOwnerDecision(dir, pending.approval_id, "confirm", "terminal", now);
+  assert.equal((await s.execute(del, run)).n, 1);
+  assert.equal((await s.execute(del, run)).n, 1);
+  assert.equal(writes, 1);
+  const stale = op("rename", "Other/b.md", { destination: "Other/c.md" });
+  const renamePending = await s.execute(stale, run);
+  assert.equal(
+    findPendingOwnerOperation(dir, renamePending.approval_id, now).destination,
+    "Other/c.md",
+  );
+  recordOwnerDecision(dir, renamePending.approval_id, "confirm", "web", now);
+  now += 60001;
+  const reopened = await s.execute(stale, run);
+  assert.equal(reopened.status, "approval_required");
+  assert.equal(writes, 1);
+  recordOwnerDecision(dir, reopened.approval_id, "reject", "web", now);
+  await assert.rejects(s.execute(stale, run), /rejected/);
 });
 test("Missing chat identity fails closed and concurrent execution is claimed once", async (t) => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "permissions-"));
