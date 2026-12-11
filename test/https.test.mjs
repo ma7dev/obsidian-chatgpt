@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm, writeFile, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { startMcp, protocolVersion } from "./fixtures/https-mcp.mjs";
 
@@ -23,6 +24,14 @@ test("HTTPS MCP requires modern framing and an OAuth token for this vault", asyn
   });
 
   await assert.rejects(fetch(`http://127.0.0.1:${port}/mcp`));
+  const health = await send("/healthz", { method: "GET" });
+  assert.equal(health.status, 200);
+  assert.deepEqual(health.json(), { status: "ok" });
+  const probe = spawnSync(process.execPath, ["dist/healthcheck.js"], {
+    env: { ...process.env, HOST: "0.0.0.0", PORT: String(port) },
+    timeout: 10000,
+  });
+  assert.equal(probe.status, 0);
   const metadata = await send(
     "/.well-known/oauth-protected-resource/obsidian",
     { method: "GET" },

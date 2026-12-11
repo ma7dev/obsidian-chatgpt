@@ -2,7 +2,8 @@ import { conversationIdentity } from "./identity.js";
 import { loadSettings } from "./settings.js";
 import { MAX_RPC_BYTES } from "./limits.js";
 import { createHash } from "node:crypto";
-import { readFileSync, realpathSync } from "node:fs";
+import { constants, readFileSync, realpathSync } from "node:fs";
+import { access } from "node:fs/promises";
 import { createServer as createHttpsServer } from "node:https";
 import { LISTEN_HOSTS, outside } from "./config.js";
 import type { ServerResponse } from "node:http";
@@ -38,6 +39,18 @@ const http = createHttpsServer(tls, async (req, res) => {
   if (req.headers.origin !== undefined && req.headers.origin !== origin) {
     res.writeHead(403);
     res.end();
+    return;
+  }
+  // Unauthenticated liveness for Docker and tunnels: status only, never counts, paths or versions.
+  if (req.method === "GET" && req.url === "/healthz") {
+    const isAvailable = await access(vault, constants.R_OK).then(
+      () => true,
+      () => false,
+    );
+    res.writeHead(isAvailable ? 200 : 503, {
+      "Content-Type": "application/json",
+    });
+    res.end(JSON.stringify({ status: isAvailable ? "ok" : "unavailable" }));
     return;
   }
   if (req.method === "GET" && req.url === oauth.metadataPath) {

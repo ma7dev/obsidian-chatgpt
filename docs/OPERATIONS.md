@@ -21,6 +21,10 @@ For every `--offline` command, **stop the API, Sync, and other writers first**. 
 
 SQLite and filesystem writes are separate transactions. A crash can leave an uncertain result. Inspect first; reconciliation checks recorded revisions and journal evidence, never blindly repeats a write. Missing capture receipts or ambiguous evidence require manual investigation. Reconciliation does not recreate permission grants. `unexpired` on a grant does not mean it matches the current configuration fingerprint. Legacy server proposal mode is not evaluated by the chat permission explanation command.
 
+## Liveness
+
+`GET /healthz` needs no token. It returns `{"status":"ok"}` (200) when the vault directory is readable, or `{"status":"unavailable"}` (503) when it isn't. It never returns counts, paths or versions. The Docker image runs `node dist/healthcheck.js` against it every 30 seconds. The probe reads `HOST` and `PORT` from the container environment, so keep `server.port` at 18741 in Docker or set `PORT` to match.
+
 ## Sync evidence
 
 `get_health_tool` is read-only and does not return notes or secrets. A healthy API does not prove delivery to another device. Configure optional `server.sync_status_file` outside the vault, written by your own trusted monitor:

@@ -5,6 +5,7 @@ The server protects a local vault from unauthorized network requests and acciden
 | Boundary | Enforcement | Remaining trust |
 |---|---|---|
 | Network → API | HTTPS through the origin, OAuth signatures, audience, client allowlist and scopes | A stolen writable token can exercise its scope |
+| Network → liveness | `/healthz` and OAuth metadata are the only unauthenticated routes; they return fixed status and public metadata only | Anyone can learn whether the server and vault are up |
 | Model → files | Hard YAML policy, path checks, size limits, revision checks | Note content is untrusted and may contain prompt injection |
 | Chat → grants | Hashed actor/chat, configuration fingerprint, expiry, SQLite state | Host must supply authentic chat identity |
 | User approval → operation | Exact operation binding, single execution claim, audit events | Approval is host/model-reported, not cryptographically signed human consent |
