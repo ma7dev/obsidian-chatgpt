@@ -62,22 +62,19 @@ export async function findNotes(
       results: recent.slice(0, limit).map((note) => result(vault, note)),
     };
   }
+  const wanted = new Set(terms);
   const docs = candidates.map((note) => ({
     note,
-    tokens: tokenize(body(note)),
+    ...termCounts(body(note), wanted),
   }));
-  const avg =
-    docs.reduce((sum, d) => sum + d.tokens.length, 0) / (docs.length || 1);
+  const avg = docs.reduce((sum, d) => sum + d.length, 0) / (docs.length || 1);
   const frequency = new Map<string, number>();
-  for (const { tokens } of docs)
-    for (const term of new Set(tokens.filter((t) => terms.includes(t))))
+  for (const { counts } of docs)
+    for (const term of counts.keys())
       frequency.set(term, (frequency.get(term) ?? 0) + 1);
   const phrase = query.trim().toLowerCase();
   const scored = docs
-    .map(({ note, tokens }) => {
-      const counts = new Map<string, number>();
-      for (const t of tokens)
-        if (terms.includes(t)) counts.set(t, (counts.get(t) ?? 0) + 1);
+    .map(({ note, counts, length }) => {
       let score = 0;
       for (const term of terms) {
         const tf = counts.get(term) ?? 0;
@@ -86,7 +83,7 @@ export async function findNotes(
         const idf = Math.log(1 + (docs.length - df + 0.5) / (df + 0.5));
         score +=
           (idf * tf * (K1 + 1)) /
-          (tf + K1 * (1 - B + (B * tokens.length) / (avg || 1)));
+          (tf + K1 * (1 - B + (B * length) / (avg || 1)));
       }
       const titleTokens = new Set(
         [title(note), ...noteAliases(note)].flatMap(tokenize),
@@ -292,8 +289,21 @@ function body(note: IndexedNote) {
 }
 
 export function tokenize(text: string) {
-  return text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  return text.toLowerCase().match(WORD) ?? [];
 }
+
+/** Word count and query-term counts of a text, without keeping its word list. */
+function termCounts(text: string, terms: Set<string>) {
+  const counts = new Map<string, number>();
+  let length = 0;
+  for (const [word] of text.matchAll(WORD)) {
+    length++;
+    const lower = word.toLowerCase();
+    if (terms.has(lower)) counts.set(lower, (counts.get(lower) ?? 0) + 1);
+  }
+  return { counts, length };
+}
+const WORD = /[\p{L}\p{N}]+/gu;
 
 function escape(s: string) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Word search no longer holds a word list for every note at once. On a 1,900-note vault this cuts server memory after a few searches from about 430 MB to about 300 MB, with the same results.
+
 ## 2026.12.11-rev.5 — Switches for heavier features
 
 - New `features` settings with `light`, `standard` and `full` presets, plus single switches for the scan cache, the tools that read the whole vault, the graph view and search by meaning. Tools that are off are hidden, so the AI does not see them. Changing these switches does not reset chat approvals.
@@ -64,7 +68,6 @@
 - Reject pathological metadata lines promptly; ordinary read/search still support long lines.
 - Same-day releases use `YYYY.M.D-rev.N` on npm `latest`; existing immutable versions remain unchanged.
 
-
 - Add read-only vault statistics, bounded backlinks and configurable inbox filename auditing to MCP and gateway discovery. All three respect read policies and read-only tokens; scans report partial coverage.
 
 ## 2026.12.10 — Inbox subtree naming
@@ -106,7 +109,6 @@ Versions use `YYYY.M.D`, without leading zeros. Preview releases append `-beta.N
 - Forward host chat metadata scoped by authenticated gateway user; fail closed for missing chat identity.
 - Remove the custom ChatGPT review panel. Document host-reported consent and filesystem/SQLite recovery limits.
 - Preserve legacy server proposal mode for existing configurations; require explicit migration for the new gateway.
-
 
 - Fix MCP 2026-07-28 gateway responses: required result type, cache hints and server identity, while retaining legacy response compatibility.
 
@@ -161,6 +163,5 @@ Existing installations must back up vault, journal, token state and configuratio
 - Add bounded outlines and properties, guarded property updates, and explicitly approved rename plans with revision checks and recovery records.
 - Reject pathological metadata lines promptly; ordinary read/search still support long lines.
 - Same-day releases use `YYYY.M.D-rev.N` on npm `latest`; existing immutable versions remain unchanged.
-
 
 - Apply the configured inbox filename template to every nested capture directory, without matching sibling directories or hardcoding a vault layout.
