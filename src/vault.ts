@@ -163,7 +163,30 @@ export class Vault {
       await handle.close();
     }
   }
-  async list() {
+  /** Sorted policy-visible notes, optionally only below one vault-relative directory. */
+  async list(directory = "") {
+    if (directory) {
+      const parts = directory.split("/");
+      if (
+        path.isAbsolute(directory) ||
+        directory.includes("\\") ||
+        parts.some((p) => !p || p === ".." || p.startsWith("."))
+      )
+        throw Error("Invalid directory");
+      if (!mayTraverse(this.policy, directory))
+        throw Error("Directory denied by server policy");
+      let current = await fs.realpath(this.root);
+      for (const part of parts) {
+        current = path.join(current, part);
+        const stat = await fs.lstat(current).catch((e: any) => {
+          if (e.code === "ENOENT") return undefined;
+          throw e;
+        });
+        if (!stat) return [];
+        if (stat.isSymbolicLink()) throw Error("Symlinks are not permitted");
+      }
+    }
+    const max = this.settings.limits.max_notes;
     const result: string[] = [];
     const walk = async (dir: string) => {
       let entries;
@@ -186,13 +209,13 @@ export class Vault {
           permitted(this.policy, name)
         )
           result.push(name);
-        if (result.length > 10000)
+        if (result.length > max)
           throw Error(
-            "Listing limit exceeded (10,000 notes); narrow the read policy",
+            `Listing limit exceeded (${max} notes); narrow the directory or read policy, or raise limits.max_notes`,
           );
       }
     };
-    await walk("");
+    await walk(directory);
     return result.sort();
   }
   async search(query: string) {

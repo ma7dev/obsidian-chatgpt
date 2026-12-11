@@ -2,6 +2,30 @@ import { lstat } from "node:fs/promises";
 import path from "node:path";
 import type { Vault } from "./vault.js";
 
+/** One page of sorted note paths. The cursor is the opaque last path of the previous page. */
+export async function listNotes(
+  vault: Vault,
+  { directory = "", cursor, limit = 200 }: ListNotesInput,
+) {
+  let after = "";
+  if (cursor) {
+    after = Buffer.from(cursor, "base64url").toString("utf8");
+    if (!after || Buffer.from(after).toString("base64url") !== cursor)
+      throw Error("Invalid cursor; restart without one");
+  }
+  const notes = await vault.list(directory);
+  const start = after ? notes.findIndex((name) => name > after) : 0;
+  const page = start < 0 ? [] : notes.slice(start, start + limit);
+  const isComplete = start < 0 || start + limit >= notes.length;
+  return {
+    notes: page,
+    total: notes.length,
+    next_cursor: isComplete
+      ? null
+      : Buffer.from(page[page.length - 1]).toString("base64url"),
+  };
+}
+
 /** Metadata only; never reads note bodies or follows symlinks. */
 export async function vaultStats(vault: Vault) {
   const notes = await vault.list();
@@ -89,4 +113,10 @@ export async function auditInboxNames(
     truncated: invalid.length > 100,
     ignored_names: ignoreNames,
   };
+}
+
+interface ListNotesInput {
+  directory?: string;
+  cursor?: string;
+  limit?: number;
 }

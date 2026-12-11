@@ -5,7 +5,7 @@ import {
   validateRename,
   applyRename,
 } from "./rename.js";
-import { vaultStats, auditInboxNames } from "./inspection.js";
+import { vaultStats, auditInboxNames, listNotes } from "./inspection.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { conversationIdentity } from "./identity.js";
 import { health } from "./health.js";
@@ -233,10 +233,17 @@ export function createServer(
   );
   tool(
     "list_notes_tool",
-    "List allowed Markdown notes in the configured vault.",
-    {},
+    "List allowed Markdown note paths, sorted, one page at a time. Narrow with directory; continue with next_cursor until it is null.",
+    {
+      directory: z
+        .string()
+        .optional()
+        .describe("Vault-relative folder, e.g. Projects/2026"),
+      cursor: z.string().max(4096).optional(),
+      limit: z.number().int().min(1).max(1000).default(200),
+    },
     true,
-    () => vault.list(),
+    (a) => listNotes(vault, a),
   );
   tool(
     "read_note_tool",

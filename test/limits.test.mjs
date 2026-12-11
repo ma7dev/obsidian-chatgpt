@@ -7,6 +7,8 @@ import { Vault } from "../dist/vault.js";
 import { MAX_NOTE_BYTES, READ_PAGE_BYTES } from "../dist/limits.js";
 import { capture } from "../dist/capture.js";
 import { NotAppliedError } from "../dist/locks.js";
+import { listNotes } from "../dist/inspection.js";
+import { parseSettings } from "../dist/settings.js";
 async function fixture(t) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "limits-test-"));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
@@ -190,4 +192,54 @@ test("A stale write lock refuses writes clearly and leaves capture retryable", a
   );
   assert.equal(saved.path, "Inbox/2026-12-08 1000 Locked.md");
   assert.equal(saved.already_exists, undefined);
+});
+
+test("Note listing filters by folder, pages with an opaque cursor and honors the note cap", async (t) => {
+  const v = await fixture(t);
+  for (const name of [
+    "A.md",
+    "Projects/One.md",
+    "Projects/Two.md",
+    "Projects/Sub/Three.md",
+    "Other/Four.md",
+  ]) {
+    await fs.mkdir(path.dirname(path.join(v.root, name)), { recursive: true });
+    await fs.writeFile(path.join(v.root, name), name);
+  }
+  const first = await listNotes(v, { directory: "Projects", limit: 2 });
+  assert.deepEqual(first.notes, ["Projects/One.md", "Projects/Sub/Three.md"]);
+  assert.equal(first.total, 3);
+  const second = await listNotes(v, {
+    directory: "Projects",
+    limit: 2,
+    cursor: first.next_cursor,
+  });
+  assert.deepEqual(second.notes, ["Projects/Two.md"]);
+  assert.equal(second.next_cursor, null);
+  assert.equal((await listNotes(v, {})).total, 5);
+  assert.deepEqual((await listNotes(v, { directory: "Missing" })).notes, []);
+  await assert.rejects(
+    listNotes(v, { cursor: "not a cursor!" }),
+    /Invalid cursor/,
+  );
+  for (const directory of ["../x", "/abs", ".obsidian", "a//b"])
+    await assert.rejects(listNotes(v, { directory }), /Invalid directory/);
+  const denied = new Vault(v.root, v.journal, {
+    ...v.policy,
+    deny: ["Projects/"],
+  });
+  await assert.rejects(
+    listNotes(denied, { directory: "Projects/Sub" }),
+    /denied/,
+  );
+  await fs.symlink(path.join(v.root, "Projects"), path.join(v.root, "Link"));
+  await assert.rejects(listNotes(v, { directory: "Link" }), /Symlinks/);
+  const capped = new Vault(
+    v.root,
+    v.journal,
+    v.policy,
+    parseSettings({ limits: { max_notes: 2 } }),
+  );
+  await assert.rejects(capped.list(), /limits\.max_notes/);
+  assert.equal((await capped.list("Other")).length, 1);
 });

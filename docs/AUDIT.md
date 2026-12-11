@@ -19,7 +19,7 @@ This is a source review and synthetic test record, not an independent security c
 - DNS checks are separate from connection establishment. Gateway hosting must block private-network egress; DNS validation alone is not rebinding protection.
 - Revision checks cannot make filesystem changes atomic with independent external Sync writers. Journals and backups remain necessary.
 - Crashed write/capture locks and uncertain receipts require operator review. No automatic recovery, token rotation or journal cleanup is promised.
-- Literal search is bounded, not a semantic or FTS index. Listings still stop at 10,000 notes. Large reads hash the entire file per page.
+- Literal search is bounded, not a semantic or FTS index. Listings stop at `limits.max_notes` (100,000 by default); `list_notes_tool` pages results and can narrow to one folder. Large reads hash the entire file per page.
 - HTTPS, service supervision, synchronization and backups are external operator responsibilities. No paid infrastructure was changed or provisioned.
 
 The npm name lookup returned no publicly accessible package; scope ownership and publication authorization remain unverified. Nothing has been published or deployed by this audit.

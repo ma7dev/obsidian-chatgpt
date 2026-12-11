@@ -9,3 +9,5 @@ capture:
 limits:
   note_bytes: 1048576
   read_page_bytes: 16384
+  # Largest note count one listing, search or backlink scan may walk.
+  max_notes: 100000

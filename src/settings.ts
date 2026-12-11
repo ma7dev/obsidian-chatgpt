@@ -54,9 +54,14 @@ const schema = z
       .object({
         note_bytes: z.number().int().min(1).max(1048576).default(1048576),
         read_page_bytes: z.number().int().min(4).max(16384).default(16384),
+        max_notes: z.number().int().min(1).max(1000000).default(100000),
       })
       .strict()
-      .default({ note_bytes: 1048576, read_page_bytes: 16384 }),
+      .default({
+        note_bytes: 1048576,
+        read_page_bytes: 16384,
+        max_notes: 100000,
+      }),
   })
   .strict();
 export type Settings = z.infer<typeof schema>;

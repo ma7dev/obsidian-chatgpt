@@ -25,6 +25,7 @@ limits:
 | `{date}`, `{time}`, `{title}` | Gregorian YYYY-MM-DD, 24-hour HHmm, normalized title; timestamps come from the server |
 | `limits.note_bytes` | Maximum UTF-8 bytes for new and updated notes, 1–1,048,576 |
 | `limits.read_page_bytes` | Maximum UTF-8 content per read, 4–16,384 |
+| `limits.max_notes` | Most notes one listing, search, stats or backlink scan may walk, 1–1,000,000; default 100,000 |
 
 The upper bounds are protocol safety ceilings, independent of an owner's preferences. HTTP envelope limits still allow JSON escaping at the maximum supported size. Size settings may be lowered without recompiling the service. Character boundaries, revisions, no-overwrite creation and path safety remain enforced in code.
 

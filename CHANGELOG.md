@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `list_notes_tool` returns pages of up to 1,000 paths (200 by default) with a `next_cursor`, and can narrow to one folder.
+- The listing cap is now `limits.max_notes` (default 100,000, was a fixed 10,000), so search, backlinks and stats work on large vaults. The new setting changes the configuration fingerprint, so existing chat grants need approval again once.
+- Add unauthenticated `GET /healthz` and a Docker health check.
+- Accept `scp` scope claims and IPv6 listen hosts.
+
 - Require MCP `2026-07-28` for HTTP and stdio. Retire the legacy Sites gateway and local token commands.
 - Require TLS and OAuth on every network listener, with an explicit OAuth client allowlist.
 - Let expired approvals and writes refused before any change (held lock, revision conflict, existing note) be requested again with a fresh approval, instead of blocking that operation for good.
