@@ -63,12 +63,12 @@ export function findPendingOwnerOperation(
 
 /**
  * Records the owner's decision on a pending delete or rename. Confirming lets the
- * next identical request run; rejecting ends the operation for good.
+ * next identical request run; declining only logs it; rejecting ends it for good.
  */
 export function recordOwnerDecision(
   journal: string,
   id: string,
-  decision: "confirm" | "reject",
+  decision: "confirm" | "decline" | "reject",
   channel: ConfirmationChannel,
   now = Date.now(),
 ) {
@@ -88,7 +88,7 @@ export function recordOwnerDecision(
         id,
         decision === "confirm"
           ? `${OWNER_CONFIRMED_EVENT}:${channel}`
-          : `owner_rejected:${channel}`,
+          : `owner_${decision === "reject" ? "rejected" : "declined"}:${channel}`,
         now,
       );
       db.exec("COMMIT");

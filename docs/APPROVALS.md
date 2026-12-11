@@ -53,7 +53,7 @@ Policy and settings fingerprints invalidate prior grants and pending approvals w
 
 A model cannot approve a delete or a rename by itself. The server asks the owner in one of three ways:
 
-1. **Confirmation form.** If the app supports MCP form elicitation, it shows a "Yes, do this" form that names the note (and, for renames, every file that changes). Confirming runs the change. Declining, or submitting with the box unchecked, rejects it for good. Cancelling leaves it pending.
+1. **Confirmation form.** If the app supports MCP form elicitation, it shows a "Yes, do this" form that names the note (and, for renames, every file that changes). Confirming runs the change. Declining, cancelling, or submitting with the box unchecked runs nothing and leaves it pending. An in-app "no" never rejects for good, because some apps send "decline" when their own timer ends. To reject for good, use the page, the terminal (`--reject`), or `approve_operation_tool` with `approve: false`.
 2. **Confirmation page.** Otherwise the result includes a `confirmation_url`. The owner opens it, signs in again with Keycloak, and presses Confirm or Reject. The page only accepts the owner's account (`OAUTH_OWNER_SUBJECT`) and a sign-in less than five minutes old. Set it up as described in [OAuth](OAUTH.md#owner-confirmation-page). Without that setup there is no link.
 3. **Terminal.** On the server, run the `terminal_command` from the result, `obsidian-mcp operations approve --id OPERATION_ID`. Add `--reject` to reject it. With Docker, run it inside the container.
 

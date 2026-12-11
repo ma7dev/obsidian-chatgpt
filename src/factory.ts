@@ -165,40 +165,33 @@ export function createServer(
     rerun: () => Promise<any>,
   ) {
     const id: string = pending.approval_id;
-    if (
-      ctx &&
-      vault.policy.owner_confirmation_form !== false &&
-      supportsFormElicitation(ctx)
-    ) {
-      const key = `confirm_${id.slice(0, 16)}`;
-      const responses = ctx.mcpReq.inputResponses;
-      const reply = inputResponse(responses, key);
-      if (reply.kind === "missing")
-        return inputRequired({
-          inputRequests: {
-            [key]: inputRequired.elicit({
-              message: describeOwnerOperation({
-                action: pending.action,
-                path: pending.path,
-                destination: pending.destination,
-                affectedPaths: pending.affected_paths,
-              }),
-              requestedSchema: OWNER_CONFIRMATION,
-            }),
-          },
-        });
-      if (reply.kind === "elicit" && reply.action !== "cancel") {
-        const confirmed =
-          reply.action === "accept" &&
-          acceptedContent(responses, key, OWNER_CONFIRMATION)?.confirm === true;
-        recordOwnerDecision(
-          journal,
-          id,
-          confirmed ? "confirm" : "reject",
-          "elicitation",
-        );
-        return confirmed ? rerun() : { status: "rejected", saved: false };
-      }
+    const message = describeOwnerOperation({
+      action: pending.action,
+      path: pending.path,
+      destination: pending.destination,
+      affectedPaths: pending.affected_paths,
+    });
+    const answer =
+      ctx && vault.policy.owner_confirmation_form !== false
+        ? await formAnswer(ctx, id, message)
+        : undefined;
+    if (isInputRequiredResult(answer)) return answer;
+    // Some apps answer "decline" when their own timeout ends, so an in-app "no" never rejects for good.
+    if (typeof answer === "boolean") {
+      recordOwnerDecision(
+        journal,
+        id,
+        answer ? "confirm" : "decline",
+        "elicitation",
+      );
+      if (answer) return rerun();
+      return {
+        status: "declined",
+        saved: false,
+        approval_id: id,
+        message:
+          "The owner said no in the app. Nothing changed. Do not ask again unless the owner wants to.",
+      };
     }
     return {
       ...pending,
@@ -210,6 +203,50 @@ export function createServer(
         confirmationUrl ? "open confirmation_url and sign in, or " : ""
       }run terminal_command on the server. Then repeat the exact same call. You cannot approve it yourself.`,
     };
+  }
+  /**
+   * The owner's in-app answer: true or false, a form to show first, or undefined
+   * when the app has no form support or the owner cancelled.
+   */
+  async function formAnswer(ctx: ServerContext, id: string, message: string) {
+    const envelope = ctx.mcpReq.envelope;
+    if (!envelope) {
+      if (!supportsFormElicitation(server.server.getClientCapabilities()))
+        return undefined;
+      const reply = await ctx.mcpReq
+        .elicitInput(
+          { message, requestedSchema: OWNER_CONFIRMATION_JSON },
+          { timeout: LEGACY_FORM_TIMEOUT_MS },
+        )
+        .catch(() => undefined);
+      if (!reply || reply.action === "cancel") return undefined;
+      return (
+        reply.action === "accept" &&
+        OWNER_CONFIRMATION.safeParse(reply.content).data?.confirm === true
+      );
+    }
+    const capabilities = envelope[
+      CLIENT_CAPABILITIES_META_KEY as keyof typeof envelope
+    ] as ClientCapabilities | undefined;
+    const key = `confirm_${id.slice(0, 16)}`;
+    const responses = ctx.mcpReq.inputResponses;
+    const reply = inputResponse(responses, key);
+    if (reply.kind === "missing")
+      return supportsFormElicitation(capabilities)
+        ? inputRequired({
+            inputRequests: {
+              [key]: inputRequired.elicit({
+                message,
+                requestedSchema: OWNER_CONFIRMATION,
+              }),
+            },
+          })
+        : undefined;
+    if (reply.kind !== "elicit" || reply.action === "cancel") return undefined;
+    return (
+      reply.action === "accept" &&
+      acceptedContent(responses, key, OWNER_CONFIRMATION)?.confirm === true
+    );
   }
   const assertWriteAccess = () => {
     if (readOnlyAccess)
@@ -580,11 +617,17 @@ const OWNER_CONFIRMATION = z.object({
   confirm: z.boolean().describe("Yes, do this"),
 });
 
+const OWNER_CONFIRMATION_JSON = {
+  type: "object" as const,
+  properties: { confirm: { type: "boolean" as const, title: "Yes, do this" } },
+  required: ["confirm"],
+};
+
+/** Under Cursor's two-minute tool timeout, so a slow owner still gets the link or terminal fallback. */
+const LEGACY_FORM_TIMEOUT_MS = 100_000;
+
 /** Form-mode elicitation; an empty elicitation capability means form only. */
-function supportsFormElicitation(ctx: ServerContext) {
-  const capabilities = ctx.mcpReq.envelope?.[
-    CLIENT_CAPABILITIES_META_KEY as keyof typeof ctx.mcpReq.envelope
-  ] as ClientCapabilities | undefined;
+function supportsFormElicitation(capabilities?: ClientCapabilities) {
   const elicitation = capabilities?.elicitation;
   if (!elicitation) return false;
   return "form" in elicitation || !("url" in elicitation);

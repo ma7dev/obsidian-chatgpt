@@ -99,10 +99,15 @@ test("CLI stdio deletes need owner confirmation by elicitation form or terminal"
   const c = parse(await fs.readFile(config, "utf8"));
   c.policy.missing_chat_approval = "operation";
   await fs.writeFile(config, stringify(c));
-  const connect = async (capabilities) => {
+  const connect = async (capabilities, era = "modern") => {
     const client = new Client(
       { name: "owner-client", version: "1" },
-      { capabilities, versionNegotiation: { mode: { pin: "2026-07-28" } } },
+      {
+        capabilities,
+        ...(era === "modern" && {
+          versionNegotiation: { mode: { pin: "2026-07-28" } },
+        }),
+      },
     );
     const transport = new StdioClientTransport({
       command: process.execPath,
@@ -155,22 +160,36 @@ test("CLI stdio deletes need owner confirmation by elicitation form or terminal"
   answer = { action: "decline" };
   assert.equal(
     (await remove(form.client, "B")).structuredContent.status,
-    "rejected",
+    "declined",
   );
+  assert.equal(await exists("B"), true);
   answer = { action: "accept", content: { confirm: true } };
-  const again = await remove(form.client, "B");
+  assert.equal(
+    (await remove(form.client, "B")).structuredContent.deleted,
+    true,
+  );
+  answer = { action: "accept", content: { confirm: false } };
+  const unchecked = (await remove(form.client, "C")).structuredContent;
+  assert.equal(unchecked.status, "declined");
+  execFileSync(process.execPath, [
+    "dist/cli.js",
+    "operations",
+    "approve",
+    "--id",
+    unchecked.approval_id,
+    "--reject",
+    "--config",
+    config,
+  ]);
+  answer = { action: "accept", content: { confirm: true } };
+  const again = await remove(form.client, "C");
   assert.equal(again.isError, true);
   assert.match(again.content[0].text, /rejected/);
-  answer = { action: "accept", content: { confirm: false } };
-  assert.equal(
-    (await remove(form.client, "C")).structuredContent.status,
-    "rejected",
-  );
   answer = { action: "cancel" };
   const cancelled = (await remove(form.client, "D")).structuredContent;
   assert.equal(cancelled.status, "approval_required");
   assert.equal(cancelled.confirmation_url, undefined);
-  assert.equal(await exists("B"), true);
+  assert.equal(await exists("B"), false);
   assert.equal(await exists("C"), true);
   assert.equal(await exists("D"), true);
   const plain = await connect({});
@@ -204,6 +223,24 @@ test("CLI stdio deletes need owner confirmation by elicitation form or terminal"
     true,
   );
   assert.equal(await exists("E"), false);
+  await fs.writeFile(path.join(vault, "Inbox", "F.md"), "F");
+  const legacyForm = await connect({ elicitation: {} }, "legacy");
+  legacyForm.client.setRequestHandler("elicitation/create", async (request) => {
+    prompts.push(request.params.message);
+    return answer;
+  });
+  await legacyForm.connected;
+  answer = { action: "cancel" };
+  const legacyCancelled = (await remove(legacyForm.client, "F"))
+    .structuredContent;
+  assert.equal(legacyCancelled.status, "approval_required");
+  answer = { action: "accept", content: { confirm: true } };
+  assert.equal(
+    (await remove(legacyForm.client, "F")).structuredContent.deleted,
+    true,
+  );
+  assert.match(prompts.at(-1), /Delete "Inbox\/F\.md"\?/);
+  assert.equal(await exists("F"), false);
   c.policy.owner_confirmation_form = false;
   await fs.writeFile(config, stringify(c));
   const formOff = await connect({ elicitation: { form: {} } });

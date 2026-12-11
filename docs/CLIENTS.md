@@ -1,8 +1,18 @@
 # Connect an MCP client
 
-Use a client that supports MCP `2026-07-28`. Remote clients also need native
-OAuth account linking. Client support can vary by product, surface and version.
-Verify ChatGPT, Gemini and Cursor individually before a production cutover.
+Remote clients must support MCP `2026-07-28` and native OAuth account
+linking. Local stdio also accepts the older `2025-11-25` handshake. Client
+support can vary by product, surface and version. Verify ChatGPT, Gemini and
+Cursor individually before a production cutover.
+
+| Client | Transport | Owner confirmation form | Last checked |
+| --- | --- | --- | --- |
+| Cursor desktop | stdio, `2025-11-25` | Yes. Delete and rename confirmed in the app | 2026-12-11 |
+
+Cursor stops waiting for a tool after about two minutes. The server stops
+waiting for the form after 100 seconds and returns the terminal command
+instead. If Cursor sends "decline" when its own timer ends, nothing runs and
+the operation stays pending.
 
 ## Local stdio
 

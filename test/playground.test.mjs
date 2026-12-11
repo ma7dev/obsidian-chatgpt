@@ -70,10 +70,8 @@ test("real MCP stdio: discovery, create, append, patch, search and denied tools"
     });
   const legacy = new Client({ name: "legacy-test", version: "1" });
   try {
-    await assert.rejects(
-      legacy.connect(transport()),
-      /Unsupported protocol version/,
-    );
+    await legacy.connect(transport());
+    assert.equal((await legacy.listTools()).tools.length, 19);
   } finally {
     await legacy.close();
   }

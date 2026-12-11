@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026.12.11-rev.2 — Cursor works again over stdio
+
+- Fix: local stdio accepts the `2025-11-25` handshake again. Today's earlier releases refused it, so Cursor could not connect. HTTPS still requires `2026-07-28`.
+- Apps on the older handshake (such as Cursor) now get the in-app confirmation form for deletes and renames. Checked live in Cursor.
+- An in-app "no" now leaves the operation pending instead of rejecting it for good, because Cursor sends "decline" when its own timer ends. Reject for good with the page, `operations approve --reject`, or `approve_operation_tool`.
+- The server stops waiting for an in-app answer after 100 seconds, before Cursor's two-minute tool timeout, and returns the fallback.
+
 ## 2026.12.11-rev.1 — Confirmation options and tunnel paths
 
 - Add `owner_confirmation_form: false` to the policy to stop apps from confirming deletes and renames with an in-app form.
