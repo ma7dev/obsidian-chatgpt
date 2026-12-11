@@ -46,15 +46,21 @@ const approvalPage = configureApprovalPage({
   resource: oauth.metadata.resource,
   owner: process.env.OAUTH_OWNER_SUBJECT!.trim(),
 });
+if (process.env.NTFY_TOKEN_FILE) outside(vault, process.env.NTFY_TOKEN_FILE);
 const origin = new URL(oauth.metadata.resource).origin;
+// Serving the public paths too lets a tunnel forward requests without rewriting them.
+const publicPath = new URL(oauth.metadata.resource).pathname.replace(/\/$/, "");
+const isMcpPath = (url: string | undefined) =>
+  url === "/mcp" || (publicPath !== "" && url === publicPath);
 const routeName = (url: string | undefined) =>
-  url === "/mcp"
+  isMcpPath(url)
     ? "mcp"
     : url === "/healthz"
       ? "healthz"
       : url === oauth.metadataPath
         ? "metadata"
-        : url?.startsWith("/approve/")
+        : url?.startsWith("/approve/") ||
+            url?.startsWith(`${publicPath}/approve/`)
           ? "approve"
           : "other";
 const http = createHttpsServer(tls, async (req, res) => {
@@ -120,7 +126,7 @@ const http = createHttpsServer(tls, async (req, res) => {
     .digest("hex");
   entry.actor = identityPrefix(actor);
   entry.scope = grant.scope;
-  if (req.url !== "/mcp") {
+  if (!isMcpPath(req.url)) {
     res.writeHead(404);
     res.end();
     return;

@@ -63,15 +63,45 @@ off. Owners can still confirm with a form in the app or from the terminal.
 
 ## Configure the edge and verify
 
-Route the public MCP path to the backend `/mcp`. If you use the owner
-confirmation page, also route the public `/obsidian/approve/` path to the
-backend `/approve/`, and pass `Cookie` and `Origin` through. Forward the matching
-`/.well-known/oauth-protected-resource/obsidian` path as-is. Preserve
+The server answers on the public paths itself: the `OAUTH_RESOURCE` path
+(for example `/obsidian`), `/obsidian/approve/` for the confirmation page, and
+`/.well-known/oauth-protected-resource/obsidian`. Forward these paths
+unchanged; no rewrite is needed. The older backend paths `/mcp` and `/approve/`
+still work for proxies that rewrite. Pass `Cookie` and `Origin` through. Preserve
 `Authorization`, `MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name` and
 `WWW-Authenticate`. Avoid caching these routes. Limit request rates and log
 metadata such as response status and latency, omitting tokens and note bodies.
 Block public access to the origin listener. Browser requests with an
 `Origin` header must match the public MCP origin.
+
+### Cloudflare Tunnel
+
+Start the tunnel with `docker compose --profile tunnel up -d`. In the
+Cloudflare dashboard, open your tunnel and add a public hostname:
+
+| Field | Value |
+| --- | --- |
+| Hostname | `mcp.example.com` |
+| Path | `^/(obsidian(/.*)?\|\.well-known/oauth-protected-resource/obsidian)$` |
+| Service | `HTTPS` to `vault:18741` |
+| TLS → Origin Server Name | `mcp.example.com` |
+
+Keep **No TLS Verify** off. The origin certificate must match the origin
+server name. For a locally managed tunnel, the same rule is:
+
+```yaml
+ingress:
+  - hostname: mcp.example.com
+    path: ^/(obsidian(/.*)?|\.well-known/oauth-protected-resource/obsidian)$
+    service: https://vault:18741
+    originRequest:
+      originServerName: mcp.example.com
+  - service: http_status:404
+```
+
+This exposes MCP, the confirmation page and OAuth metadata, but not
+`/healthz`. Do not put Cloudflare Access in front of these paths; apps cannot
+complete its login. The server's own OAuth check protects them.
 
 1. On staging, verify the certificate chain, protected-resource discovery, and
    the unauthenticated `401` challenge. Plain HTTP must never serve MCP or accept credentials.

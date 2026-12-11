@@ -15,6 +15,11 @@ duration, token scope and the first 12 characters of hashed identities. It
 never holds note content, note paths, search queries or error messages. Set
 `AUDIT_LOG=off` to turn it off. Docker keeps these lines in its container log.
 
+If you set `NTFY_URL`, the server sends your ntfy server a short alert when
+a delete or rename waits for you. The alert names the kind of change and
+links to the confirmation page. It never names notes or includes note text.
+Without the page, it includes the operation ID for the terminal command.
+
 Disconnect an app using its account settings and the issuer's client or
 session controls. To cut off already-issued tokens from a particular
 registration, remove the client ID from the server allowlist and restart.

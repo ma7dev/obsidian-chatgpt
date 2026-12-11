@@ -40,7 +40,7 @@ export async function startMcp(
   const key = readFileSync(keyPath);
   const { privateKey, publicKey } = await generateKeyPair("ES256");
   const jwk = { ...(await exportJWK(publicKey)), kid: "fixture", alg: "ES256" };
-  const idp = { tokenRequests: [], claims: {} };
+  const idp = { tokenRequests: [], claims: {}, notifications: [] };
   const keys = createServer({ cert, key }, async (req, res) => {
     const json = (value) => {
       res.writeHead(200, { "Content-Type": "application/json" });
@@ -53,6 +53,12 @@ export async function startMcp(
         token_endpoint: `${issuer}/token`,
         jwks_uri: `${issuer}/jwks`,
       });
+    if (req.url === "/ntfy") {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      idp.notifications.push({ headers: req.headers, body });
+      return json({});
+    }
     if (req.url === "/token") {
       let body = "";
       for await (const chunk of req) body += chunk;
@@ -99,6 +105,7 @@ export async function startMcp(
       OAUTH_OWNER_SUBJECT: "owner",
       OAUTH_CLIENT_IDS: "fixture",
       ...env,
+      ...(env.NTFY_URL === "fixture" && { NTFY_URL: `${issuer}/ntfy` }),
     },
     stdio: ["ignore", "ignore", "pipe"],
   });

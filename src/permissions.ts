@@ -137,6 +137,20 @@ export class Permissions {
         : "Ask the user in chat. Call approve_operation_tool only after explicit approval. Folder approval permits create/edit, never delete.",
     };
   }
+  /** True the first time per approval window, so the owner is pinged once. */
+  markOwnerNotified(id: string) {
+    const ttl = (this.policy.approval_ttl_minutes ?? 15) * 60000;
+    if (
+      this.db
+        .prepare(
+          "SELECT 1 FROM events WHERE operation=? AND event='owner_notified' AND at>?",
+        )
+        .get(id, this.now() - ttl)
+    )
+      return false;
+    this.event(id, "owner_notified");
+    return true;
+  }
   ownerConfirmed(id: string) {
     const ttl = (this.policy.approval_ttl_minutes ?? 15) * 60000;
     return Boolean(

@@ -372,8 +372,12 @@ export function configureApprovalPage(options: {
       origin: string,
     ): Promise<boolean> {
       const url = new URL(req.url ?? "/", origin);
-      const [, root, id, extra] = url.pathname.split("/");
-      if (root !== "approve" || extra !== undefined) return false;
+      const rest = [`${publicPath}/`, "/approve/"]
+        .filter((prefix) => url.pathname.startsWith(prefix))
+        .map((prefix) => url.pathname.slice(prefix.length))[0];
+      if (rest === undefined) return false;
+      const [id, extra] = rest.split("/");
+      if (extra !== undefined) return false;
       if (req.method === "GET" && id === "callback") {
         await callback(req, res, url);
         return true;

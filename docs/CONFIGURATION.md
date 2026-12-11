@@ -46,6 +46,7 @@ See [approval rules](APPROVALS.md) for the full trust boundary and migration.
 | `auto_create_directories` | `[]` | Automatic creation only; never bypasses `write`/`deny` |
 | `grant_ttl_hours` | 24 | Chat grant lifetime, 1–168 hours |
 | `approval_ttl_minutes` | 15 | Pending operation lifetime, 1–60 minutes |
+| `owner_confirmation_form` | `true` | Set `false` to stop apps from confirming deletes and renames with an in-app form; the owner then uses the confirmation page or terminal |
 
 In chat mode `approve_existing` is a legacy field; the chat rules always control edits/deletion. Configuration is owner-controlled, outside the vault. SQLite state is stored in `journal/permissions.sqlite`; include WAL/SHM safely in consistent backups.
 

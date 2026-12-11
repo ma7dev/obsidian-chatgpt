@@ -158,6 +158,8 @@ test("HTTPS confirmation page accepts only a fresh owner sign-in for one delete"
   await mkdir(vault);
   await writeFile(join(vault, "Doomed.md"), "Synthetic doomed note");
   await writeFile(secretFile, "approval-secret\n");
+  const ntfyTokenFile = join(dir, "ntfy-token");
+  await writeFile(ntfyTokenFile, "ntfy-token\n");
   await writeFile(
     policy,
     'version: 1\nread: ["*"]\nwrite: ["*"]\ndeny: []\ndeny_write_names: []\napproval_mode: chat\nmissing_chat_approval: operation\n',
@@ -168,6 +170,8 @@ test("HTTPS confirmation page accepts only a fresh owner sign-in for one delete"
     POLICY_PATH: policy,
     OAUTH_APPROVAL_CLIENT_ID: "approval",
     OAUTH_APPROVAL_CLIENT_SECRET_FILE: secretFile,
+    NTFY_URL: "fixture",
+    NTFY_TOKEN_FILE: ntfyTokenFile,
   });
   const rw = await sign();
   const call = async (name, args) =>
@@ -184,6 +188,24 @@ test("HTTPS confirmation page accepts only a fresh owner sign-in for one delete"
   assert.equal(pending.status, "approval_required");
   const id = pending.approval_id;
   assert.equal(pending.confirmation_url, `${resource}/approve/${id}`);
+  assert.equal((await remove()).structuredContent.approval_id, id);
+  for (let i = 0; i < 50 && !idp.notifications.length; i++)
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(idp.notifications.length, 1);
+  const [notice] = idp.notifications;
+  assert.equal(notice.headers.click, pending.confirmation_url);
+  assert.equal(notice.headers.authorization, "Bearer ntfy-token");
+  assert.match(notice.body, /A delete in your vault is waiting/);
+  assert.ok(!notice.body.includes("Doomed"));
+  assert.equal(
+    (
+      await send("/obsidian", {
+        method: "GET",
+        headers: { Authorization: `Bearer ${rw}` },
+      })
+    ).status,
+    405,
+  );
   const refused = await call("approve_operation_tool", {
     approval_id: id,
     approve: true,
@@ -196,7 +218,7 @@ test("HTTPS confirmation page accepts only a fresh owner sign-in for one delete"
     404,
   );
   const login = async () => {
-    const r = await send(`/approve/${id}`, { method: "GET" });
+    const r = await send(`/obsidian/approve/${id}`, { method: "GET" });
     assert.equal(r.status, 302);
     const location = new URL(r.headers.location);
     idp.nonce = location.searchParams.get("nonce");
@@ -316,7 +338,14 @@ test("HTTPS confirmation page accepts only a fresh owner sign-in for one delete"
   assert.equal((await decide(valid.token, headers)).status, 400);
   assert.equal((await remove()).structuredContent.deleted, true);
   assert.deepEqual(await readdir(vault), []);
+  assert.equal(idp.notifications.length, 1);
   assert.equal((await send(`/approve/${id}`, { method: "GET" })).status, 404);
-  for (const secret of [id, "Doomed.md", "approval-secret", "fixture-code"])
+  for (const secret of [
+    id,
+    "Doomed.md",
+    "approval-secret",
+    "fixture-code",
+    "ntfy-token",
+  ])
     assert.ok(!stderr().includes(secret), `log leaked ${secret}`);
 });

@@ -11,6 +11,8 @@ services:
       - OAUTH_CLIENT_IDS
       - OAUTH_APPROVAL_CLIENT_ID
       - OAUTH_APPROVAL_CLIENT_SECRET_FILE
+      - NTFY_URL
+      - NTFY_TOKEN_FILE
       - TLS_CERT_FILE=/tls/fullchain.pem
       - TLS_KEY_FILE=/tls/privkey.pem
     volumes:

@@ -13,6 +13,7 @@ import { identityPrefix, logEvent } from "./audit-log.js";
 import { health } from "./health.js";
 import { packageInfo } from "./version.js";
 import { capture } from "./capture.js";
+import { ownerNotifier } from "./notify.js";
 import {
   CLIENT_CAPABILITIES_META_KEY,
   McpServer,
@@ -54,6 +55,7 @@ export function createServer(
     journal,
     loadPolicy(process.env.POLICY_PATH, root),
   );
+  const notifyOwner = ownerNotifier(process.env);
   const context = new AsyncLocalStorage<string | undefined>();
   const currentChat = () => context.getStore() ?? chat;
   const changes = new Changes(vault, actor);
@@ -143,7 +145,16 @@ export function createServer(
         !OWNER_CONFIRMED_ACTIONS.includes(action)
       )
         return result;
-      return await askOwner(result, ctx, () => state.execute(operation, run));
+      const asked = await askOwner(result, ctx, () =>
+        state.execute(operation, run),
+      );
+      if (
+        asked?.status === "approval_required" &&
+        notifyOwner &&
+        state.markOwnerNotified(asked.approval_id)
+      )
+        void notifyOwner(asked);
+      return asked;
     } finally {
       state.close();
     }
@@ -154,7 +165,11 @@ export function createServer(
     rerun: () => Promise<any>,
   ) {
     const id: string = pending.approval_id;
-    if (ctx && supportsFormElicitation(ctx)) {
+    if (
+      ctx &&
+      vault.policy.owner_confirmation_form !== false &&
+      supportsFormElicitation(ctx)
+    ) {
       const key = `confirm_${id.slice(0, 16)}`;
       const responses = ctx.mcpReq.inputResponses;
       const reply = inputResponse(responses, key);

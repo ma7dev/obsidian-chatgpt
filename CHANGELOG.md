@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Add `owner_confirmation_form: false` to the policy to stop apps from confirming deletes and renames with an in-app form.
+- Optionally send an ntfy push (`NTFY_URL`, `NTFY_TOKEN_FILE`) when a delete or rename waits for the owner. It never names notes.
+- Serve MCP and the confirmation page on their public paths too, so a Cloudflare Tunnel can forward them without rewriting. Document the tunnel route.
+
 ## 2026.12.11 — OAuth-only HTTPS and owner-confirmed deletes
 
 - `list_notes_tool` returns pages of up to 1,000 paths (200 by default) with a `next_cursor`, and can narrow to one folder.

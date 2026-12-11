@@ -204,4 +204,17 @@ test("CLI stdio deletes need owner confirmation by elicitation form or terminal"
     true,
   );
   assert.equal(await exists("E"), false);
+  c.policy.owner_confirmation_form = false;
+  await fs.writeFile(config, stringify(c));
+  const formOff = await connect({ elicitation: { form: {} } });
+  formOff.client.setRequestHandler("elicitation/create", async (request) => {
+    prompts.push(request.params.message);
+    return { action: "accept", content: { confirm: true } };
+  });
+  await formOff.connected;
+  const asked = prompts.length;
+  const noForm = (await remove(formOff.client, "D")).structuredContent;
+  assert.equal(noForm.status, "approval_required");
+  assert.equal(prompts.length, asked);
+  assert.equal(await exists("D"), true);
 });

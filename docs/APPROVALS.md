@@ -59,7 +59,18 @@ A model cannot approve a delete or a rename by itself. The server asks the owner
 
 After a confirmation, the model repeats the exact same call, and the change runs once. A confirmation counts only for that operation and only within `approval_ttl_minutes`. If the note changes, it is a new operation and needs a new confirmation.
 
-The form is shown by your app. It proves the app asked you, but a modified or malicious app could fake the answer. The confirmation page and the terminal do not depend on the app: the page checks a fresh owner sign-in, and the terminal needs server access. Use one of these when you do not trust the app.
+The form is shown by your app. It proves the app asked you, but a modified or malicious app could fake the answer. The confirmation page and the terminal do not depend on the app: the page checks a fresh owner sign-in, and the terminal needs server access. Use one of these when you do not trust the app. To turn the form off for every app, set `owner_confirmation_form: false` in the policy.
+
+### Get a push notification
+
+To get a phone alert when a delete or rename is waiting, point the server at an [ntfy](https://ntfy.sh) topic:
+
+| Variable | Value |
+| --- | --- |
+| `NTFY_URL` | HTTPS topic URL, for example `https://ntfy.sh/a-long-random-topic-name` |
+| `NTFY_TOKEN_FILE` | Optional file with an ntfy access token, outside the vault |
+
+The alert says only "A delete (or rename) in your vault is waiting for your confirmation." It never names notes, because anyone who knows a public topic name can read it. Tapping it opens the confirmation page, which still needs your sign-in. Without the page, the alert shows the terminal command. You get one alert per operation within the approval time limit, not one per retry. No alert is sent when the app shows the in-app form. Use a long random topic name, or a private ntfy server with a token.
 
 ## Deterministic state and recovery
 
