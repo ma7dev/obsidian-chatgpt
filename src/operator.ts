@@ -1,4 +1,4 @@
-import { updateProperties } from "./metadata.js";
+import { EDIT_BUILDERS } from "./edits.js";
 import { verifyRenameRecovery } from "./rename.js";
 import * as fs from "node:fs/promises";
 import path from "node:path";
@@ -233,13 +233,9 @@ export async function operator(
           r.path === target &&
           r.before?.revision === op.args.expected_revision
         ) {
-          const desired =
-            op.tool === "update_note_properties_tool"
-              ? updateProperties(r.before.content, op.args.set, op.args.remove)
-              : op.tool === "append_to_note_tool"
-                ? r.before.content + "\n" + op.args.content
-                : r.before.content.replace(op.args.find, () => op.args.replace);
-          if (desired === r.content) expectedContent = desired;
+          const build = EDIT_BUILDERS[op.tool];
+          if (build && build(r.before.content, op.args) === r.content)
+            expectedContent = r.content;
         }
       }
     }
