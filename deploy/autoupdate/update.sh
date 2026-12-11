@@ -49,7 +49,7 @@ docker run --rm --network none "$image" node dist/cli.js --help >/dev/null
 candidate_schema=$(docker run --rm --network none "$image" node -p 'require("./package.json").obsidianMcp?.stateSchema ?? 1')
 current_schema=$(docker exec "$container" node -p 'require("./package.json").obsidianMcp?.stateSchema ?? 1')
 [[ $candidate_schema == "$current_schema" ]] || { echo 'State compatibility changed; manual migration required'; exit 1; }
-[[ $candidate_schema == 1 ]] || { echo "HTTPS/OAuth deployments require manual rollout"; exit 1; }
+[[ $candidate_schema == 2 ]] || { echo "Only HTTPS/OAuth (state schema 2) deployments update automatically; migrate manually first"; exit 1; }
 previous=$(docker inspect "$container" --format '{{.Image}}')
 backup="$state/backups/$(date -u +%Y%m%dT%H%M%SZ)-$version"
 mkdir -p "$backup"

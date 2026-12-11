@@ -9,8 +9,8 @@ cat > "$root/bin/docker" <<'SH'
 set -eu
 case "$1" in
  build) exit 0 ;;
- run) if [[ "$*" == *stateSchema* ]]; then echo "${TEST_CANDIDATE_SCHEMA:-1}"; elif [[ "$*" == *package.json* ]]; then echo 2026.12.8; fi ;;
- exec) if [[ "$*" == *stateSchema* ]]; then echo 1; elif [[ "$*" == *--input-type* ]]; then cat >/dev/null; elif [[ -f "$TEST_ROOT/active" && $(cat "$TEST_ROOT/active") == new ]]; then echo 2026.12.8; else echo 2026.12.7; fi ;;
+ run) if [[ "$*" == *stateSchema* ]]; then echo "${TEST_CANDIDATE_SCHEMA:-2}"; elif [[ "$*" == *package.json* ]]; then echo 2026.12.8; fi ;;
+ exec) if [[ "$*" == *stateSchema* ]]; then echo "${TEST_CURRENT_SCHEMA:-2}"; elif [[ "$*" == *--input-type* ]]; then cat >/dev/null; [[ ${TEST_PROBE:-pass} == pass ]]; elif [[ -f "$TEST_ROOT/active" && $(cat "$TEST_ROOT/active") == new ]]; then echo 2026.12.8; else echo 2026.12.7; fi ;;
  inspect) if [[ "$*" == *Health* ]]; then echo "$TEST_HEALTH"; else echo sha256:previous; fi ;;
  compose)
   previous_arg=
@@ -34,8 +34,12 @@ chmod +x "$root/bin/"*
 export PATH="$root/bin:$PATH" TEST_ROOT="$root"
 printf 'compose_directory: %s\ncompose_files: [compose.yaml]\nservice: vault\nstate_directory: %s/state\nauth_directory: %s/auth\njournal_directory: %s/journal\n' "$root" "$root" "$root" "$root" > "$root/config.yaml"
 touch "$root/compose.yaml"
-if TEST_CANDIDATE_SCHEMA=2 TEST_HEALTH=healthy bash "$here/update.sh" "$root/config.yaml"; then
-  echo 'Expected HTTPS/OAuth rollout to require manual migration'
+if TEST_CURRENT_SCHEMA=1 TEST_HEALTH=healthy bash "$here/update.sh" "$root/config.yaml"; then
+  echo 'Expected schema 1 to 2 cutover to require manual migration'
+  exit 1
+fi
+if TEST_CANDIDATE_SCHEMA=1 TEST_CURRENT_SCHEMA=1 TEST_HEALTH=healthy bash "$here/update.sh" "$root/config.yaml"; then
+  echo 'Expected legacy schema 1 deployments to be refused'
   exit 1
 fi
 test ! -e "$root/active"
@@ -47,4 +51,7 @@ if TEST_HEALTH=unhealthy bash "$here/update.sh" "$root/config.yaml"; then echo '
 test "$(cat "$root/active")" = old
 test "$(cat "$root/state/failed-version")" = 2026.12.8
 if TEST_HEALTH=healthy bash "$here/update.sh" "$root/config.yaml"; then echo 'Expected failed-version quarantine'; exit 1; fi
-echo 'Updater success, no-op, rollback and failed-version quarantine passed.'
+rm -rf "$root/state" "$root/active"
+if TEST_PROBE=fail TEST_HEALTH=healthy bash "$here/update.sh" "$root/config.yaml"; then echo 'Expected failed probe to roll back'; exit 1; fi
+test "$(cat "$root/active")" = old
+echo 'Updater success, no-op, rollback, probe rollback and failed-version quarantine passed.'

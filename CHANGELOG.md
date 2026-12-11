@@ -7,6 +7,7 @@
 - Add unauthenticated `GET /healthz` and a Docker health check.
 - Log one JSON line per HTTPS request and tool call to stderr, with no note content, paths or error text. `AUDIT_LOG=off` disables it.
 - Accept `scp` scope claims and IPv6 listen hosts.
+- The npm auto-updater now updates HTTPS/OAuth deployments. Its in-container probe checks liveness and OAuth enforcement without credentials, and a failed probe rolls back.
 
 - Require MCP `2026-07-28` for HTTP and stdio. Retire the legacy Sites gateway and local token commands.
 - Require TLS and OAuth on every network listener, with an explicit OAuth client allowlist.

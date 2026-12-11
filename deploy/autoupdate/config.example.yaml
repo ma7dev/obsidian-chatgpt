@@ -4,6 +4,6 @@ compose_files:
   - compose.yaml
 service: vault
 state_directory: /var/lib/obsidian-updater
-# Used only for a consistent pre-update auth backup. The service is stopped first.
-auth_directory: /srv/obsidian/auth
+# Backed up before each update while the service is stopped, e.g. your TLS directory.
+auth_directory: /srv/obsidian/secrets/tls
 journal_directory: /srv/obsidian/state/journal

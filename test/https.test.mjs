@@ -36,6 +36,17 @@ test("HTTPS MCP requires modern framing and an OAuth token for this vault", asyn
     timeout: 10000,
   });
   assert.equal(probe.status, 0);
+  const updaterProbe = spawnSync(
+    process.execPath,
+    ["deploy/autoupdate/probe.mjs"],
+    {
+      env: { ...process.env, HOST: "0.0.0.0", PORT: String(port) },
+      timeout: 15000,
+      encoding: "utf8",
+    },
+  );
+  assert.equal(updaterProbe.status, 0, updaterProbe.stderr);
+  assert.match(updaterProbe.stdout, /OAuth enforcement checks passed/);
   const metadata = await send(
     "/.well-known/oauth-protected-resource/obsidian",
     { method: "GET" },
