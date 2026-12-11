@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2026.12.11 — OAuth-only HTTPS and owner-confirmed deletes
 
 - `list_notes_tool` returns pages of up to 1,000 paths (200 by default) with a `next_cursor`, and can narrow to one folder.
 - The listing cap is now `limits.max_notes` (default 100,000, was a fixed 10,000), so search, backlinks and stats work on large vaults. The new setting changes the configuration fingerprint, so existing chat grants need approval again once.

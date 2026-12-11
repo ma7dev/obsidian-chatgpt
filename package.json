@@ -1,6 +1,6 @@
 {
   "name": "@ma7dev/obsidian-mcp",
-  "version": "2026.12.10-rev.2",
+  "version": "2026.12.11",
   "private": false,
   "type": "module",
   "engines": {
