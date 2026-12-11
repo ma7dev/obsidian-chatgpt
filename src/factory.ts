@@ -24,6 +24,7 @@ import {
   GRAPH_ISSUES,
   graphIssues,
   linkPath,
+  mostLinkedNote,
   neighborhood,
   outgoingLinks,
 } from "./graph.js";
@@ -551,14 +552,33 @@ export function createServer(
     "show_graph_tool",
     "Show an interactive graph of the notes around one note, in apps that support MCP Apps (others get the same data as get_note_neighborhood_tool). Use when the user wants to see or explore connections.",
     {
-      path: notePath,
+      path: notePath
+        .optional()
+        .describe(
+          "Vault-relative Markdown path, e.g. Notes/My note.md. Leave out to start from the most-linked note",
+        ),
       depth: z.number().int().min(1).max(3).default(2),
       direction: z.enum(DIRECTIONS).default("both"),
       limit: z.number().int().min(1).max(200).default(80),
     },
     "read",
-    (a) => neighborhood(vault, a.path, a.depth, a.direction, a.limit),
-    { ui: { resourceUri: GRAPH_VIEW_URI } },
+    async (a) =>
+      neighborhood(
+        vault,
+        a.path ?? (await mostLinkedNote(vault)),
+        a.depth,
+        a.direction,
+        a.limit,
+      ),
+    {
+      ui: { resourceUri: GRAPH_VIEW_URI },
+      "com.google.antigravity/ui": {
+        entrypoints: [
+          { type: "aux_pane", title: "Vault graph" },
+          { type: "global", title: "Vault graph" },
+        ],
+      },
+    },
   );
   tool(
     "find_link_path_tool",

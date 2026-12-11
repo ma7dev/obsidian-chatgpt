@@ -301,6 +301,29 @@ test("graph view is an MCP App resource and its tool returns only visible notes"
   assert.deepEqual(names, ["Cars.md", "Garden.md"]);
   assert.ok(graph.nodes.every((n) => n.url.startsWith("obsidian://open?")));
   assert.ok(!JSON.stringify(graph).includes("Secret"));
+
+  const entrypoints = graphTool._meta[
+    "com.google.antigravity/ui"
+  ].entrypoints.map((e) => e.type);
+  assert.deepEqual(entrypoints, ["aux_pane", "global"]);
+  const opened = await call("show_graph_tool", {});
+  assert.equal(opened.path, "Cars.md");
+  assert.ok(!JSON.stringify(opened).includes("Secret"));
+});
+
+test("Antigravity plugin is valid and pins this package version", async () => {
+  const read = async (file) =>
+    JSON.parse(await fs.readFile(new URL(file, import.meta.url), "utf8"));
+  const pkg = await read("../package.json");
+  const plugin = await read("../antigravity/plugin.json");
+  const { mcpServers } = await read("../antigravity/mcp_config.json");
+  assert.match(plugin.name, /^[a-z0-9]+(-[a-z0-9]+)*$/);
+  assert.equal(plugin.version, pkg.version);
+  assert.equal(plugin.license, pkg.license);
+  await fs.access(new URL("../antigravity/" + plugin.logo, import.meta.url));
+  const { args } = mcpServers.vault;
+  assert.equal(args[args.indexOf("-y") + 1], `${pkg.name}@${pkg.version}`);
+  assert.deepEqual(args.slice(-3), ["serve", "--transport", "stdio"]);
 });
 
 test("note scan cache rereads changed notes and is kept apart per policy", async (t) => {

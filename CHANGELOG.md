@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026.12.11-rev.7 — Antigravity plugin
+
+- New Antigravity plugin in `antigravity/`. It runs this exact version through `npx` and reads `~/.config/obsidian-mcp/config.yaml`. Install it with `agy plugin install ./antigravity`.
+- In the Antigravity App, the vault graph opens in the side panel and as a full page from **Plugins**.
+- `show_graph_tool` no longer needs `path`. Without one, it starts from the note with the most backlinks.
+- The stdio server now stops when its input closes, even while it is embedding notes in the background. Before, a server started through `npx` could keep running after the app quit.
+
 ## 2026.12.11-rev.6 — Lighter word search
 
 - Word search no longer holds a word list for every note at once. On a 1,900-note vault this cuts server memory after a few searches from about 430 MB to about 300 MB, with the same results.

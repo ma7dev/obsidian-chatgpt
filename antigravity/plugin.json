@@ -1,0 +1,21 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "obsidian-vault",
+  "displayName": "Obsidian Vault",
+  "version": "2026.12.11-rev.7",
+  "description": "Search, read and graph your Obsidian vault from a local server that follows your own read and write policy.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Show the graph of my vault",
+    "Find my notes about KV cache and summarize them",
+    "Which notes link to my most-linked note?"
+  ],
+  "author": {
+    "name": "Mazen Alotaibi",
+    "url": "https://github.com/ma7dev"
+  },
+  "homepage": "https://github.com/ma7dev/obsidian-mcp#readme",
+  "repository": "https://github.com/ma7dev/obsidian-mcp",
+  "license": "MIT",
+  "keywords": ["obsidian", "notes", "vault", "graph", "mcp"]
+}

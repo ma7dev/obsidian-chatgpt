@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "vault": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@ma7dev/obsidian-mcp@2026.12.11-rev.7",
+        "serve",
+        "--transport",
+        "stdio"
+      ]
+    }
+  }
+}

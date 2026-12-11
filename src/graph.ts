@@ -94,6 +94,16 @@ export async function graphIssues(
   };
 }
 
+/** The visible note with the most backlinks, for graph views opened without a note. */
+export async function mostLinkedNote(vault: Vault) {
+  const { incoming } = linkGraph(await indexNotes(vault));
+  const [top] = [...incoming].sort(
+    (a, b) => b[1].size - a[1].size || a[0].localeCompare(b[0]),
+  );
+  if (!top) throw Error("The vault has no visible notes");
+  return top[0];
+}
+
 /** Notes within `depth` link-hops of a note, with the edges between them. */
 export async function neighborhood(
   vault: Vault,

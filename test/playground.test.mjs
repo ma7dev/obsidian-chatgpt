@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs/promises";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { setTimeout } from "node:timers/promises";
 import os from "node:os";
 import path from "node:path";
 import { loadPolicy } from "../dist/policy.js";
@@ -52,6 +55,66 @@ test("create, revision guards, journal and restricted paths", async (t) => {
     2,
   );
 });
+test("stdio server exits when its input closes, even mid-build", async (t) => {
+  const { root, journal } = await fixture(t);
+  const dir = path.dirname(root);
+  await fs.writeFile(path.join(root, "Note.md"), "# Note\nSome text.\n");
+  const engine = path.join(dir, "llama-server");
+  const pidFile = path.join(dir, "engine.pid");
+  await fs.writeFile(
+    engine,
+    `#!/bin/sh\necho $$ > "${pidFile}"\nexec sleep 600\n`,
+    {
+      mode: 0o755,
+    },
+  );
+  const settings = path.join(dir, "settings.yaml");
+  await fs.writeFile(
+    settings,
+    "version: 1\nfeatures:\n  semantic:\n    enabled: true\n    engine: managed\n    build: background\n",
+  );
+  const child = spawn(process.execPath, [path.resolve("dist/server.js")], {
+    env: {
+      ...process.env,
+      VAULT_PATH: root,
+      PLUGIN_JOURNAL_PATH: journal,
+      POLICY_PATH: path.resolve("test/fixtures/write-policy.yaml"),
+      SETTINGS_PATH: settings,
+      LLAMA_SERVER_PATH: engine,
+    },
+    stdio: ["pipe", "pipe", "ignore"],
+  });
+  t.after(() => child.kill());
+  child.stdin.write(
+    JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-06-18",
+        capabilities: {},
+        clientInfo: { name: "test", version: "1" },
+      },
+    }) + "\n",
+  );
+  await once(child.stdout, "data");
+  for (let i = 0; i < 100 && !(await exists(pidFile)); i++)
+    await setTimeout(50);
+  const enginePid = Number(await fs.readFile(pidFile, "utf8"));
+  child.stdin.end();
+  const [code] = await Promise.race([
+    once(child, "exit"),
+    setTimeout(5000).then(() => assert.fail("server kept running")),
+  ]);
+  assert.equal(code, 0);
+  await setTimeout(200);
+  assert.throws(() => process.kill(enginePid, 0), "engine kept running");
+});
+const exists = (file) =>
+  fs.access(file).then(
+    () => true,
+    () => false,
+  );
 test("real MCP stdio: discovery, create, append, patch, search and denied tools", async (t) => {
   const { root, journal } = await fixture(t);
   const client = new Client(
