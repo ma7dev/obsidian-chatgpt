@@ -8,14 +8,14 @@ The publisher must own the `@ma7dev` npm scope. For a new package without truste
 
 After the first publish, configure npm trusted publishing in the package settings:
 
-| Field          | Value          |
-| -------------- | -------------- |
-| Provider       | GitHub Actions |
-| Owner          | `ma7dev`       |
-| Repository     | `obsidian-mcp` |
-| Workflow       | `publish.yml`  |
-| Environment    | Leave empty    |
-| Allowed action | `npm publish`  |
+| Field | Value |
+|---|---|
+| Provider | GitHub Actions |
+| Owner | `ma7dev` |
+| Repository | `obsidian-mcp` |
+| Workflow | `publish.yml` |
+| Environment | Leave empty |
+| Allowed action | `npm publish` |
 
 Remove the GitHub `NPM_TOKEN` secret after configuring OIDC and revoke the bootstrap token after the first successful OIDC release. The workflow grants `id-token: write` and uses a GitHub-hosted runner. Fork owners must change package ownership, repository metadata and the repository check in `scripts/check-release.mjs`, then configure their own publisher.
 

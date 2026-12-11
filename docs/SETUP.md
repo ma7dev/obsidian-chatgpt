@@ -10,10 +10,10 @@ Initialization creates one read-only YAML configuration. Use `--config` on every
 command to select a different instance. Opt into writes only for the folders
 you intend the app to use.
 
-| Connection           | Start                                                                       |
-| -------------------- | --------------------------------------------------------------------------- |
-| Local desktop or CLI | `npx @ma7dev/obsidian-mcp serve --transport stdio`                          |
-| Remote client        | Set up [OAuth and TLS](OAUTH.md), then run `npx @ma7dev/obsidian-mcp serve` |
+| Connection | Start |
+| --- | --- |
+| Local desktop or CLI | `npx @ma7dev/obsidian-mcp serve --transport stdio` |
+| Remote client | Set up [OAuth and TLS](OAUTH.md), then run `npx @ma7dev/obsidian-mcp serve` |
 
 Remote clients must speak MCP `2026-07-28`. Local stdio accepts it and the
 older `2025-11-25` handshake that Cursor uses. A local server uses the

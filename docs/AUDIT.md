@@ -2,15 +2,15 @@
 
 This is a source review and synthetic test record, not an independent security certification or production verification.
 
-| Area           | Result                                                                                                                                                          |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Setup          | One CLI-generated YAML file; generic folders/timezone; local token issue/list/revoke                                                                            |
-| Authentication | Removed portal, password/session setup, OAuth/Access, signed-gateway and static-key paths; retained revocable token hashes and scope checks                     |
-| Deployment     | One Compose configuration; optional tunnel and Sync profiles; localhost exposure by default                                                                     |
-| Tool safety    | No overwrite on capture; revision checks; approval proposals for configured edits and all deletes; recovery journal                                             |
-| Correctness    | Fixed BOM-preserving reads/revisions, bounded write preimage checks, strict Bearer parsing, malformed JSON-RPC handling, and revocation recheck after body read |
-| Tooling        | Removed unused schema-generation dependencies; retained SQL migration history; added gateway type checking and clean builds                                     |
-| Packaging      | npm allowlist includes compiled server, public examples/docs/license; private configuration and runtime state are excluded                                      |
+| Area | Result |
+|---|---|
+| Setup | One CLI-generated YAML file; generic folders/timezone; local token issue/list/revoke |
+| Authentication | Removed portal, password/session setup, OAuth/Access, signed-gateway and static-key paths; retained revocable token hashes and scope checks |
+| Deployment | One Compose configuration; optional tunnel and Sync profiles; localhost exposure by default |
+| Tool safety | No overwrite on capture; revision checks; approval proposals for configured edits and all deletes; recovery journal |
+| Correctness | Fixed BOM-preserving reads/revisions, bounded write preimage checks, strict Bearer parsing, malformed JSON-RPC handling, and revocation recheck after body read |
+| Tooling | Removed unused schema-generation dependencies; retained SQL migration history; added gateway type checking and clean builds |
+| Packaging | npm allowlist includes compiled server, public examples/docs/license; private configuration and runtime state are excluded |
 
 ## Remaining limits
 

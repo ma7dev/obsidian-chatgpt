@@ -2,17 +2,17 @@
 
 These are generic default limits, configurable through [server YAML](CONFIGURATION.md) within documented safety ceilings. The server measures UTF-8 bytes, not words or JavaScript string length. Arabic, emoji, frontmatter and Markdown formatting all count toward the same write limit.
 
-| Operation                  | Limit and behavior                                                                      |
-| -------------------------- | --------------------------------------------------------------------------------------- |
-| New or updated note        | 1,048,576 bytes (1 MiB); reject larger content without truncating or saving             |
-| Read response content      | At most 16,384 bytes (16 KiB); never split a UTF-8 character                            |
-| Continue reading           | Supply `next_offset` as `offset` and the first page's `revision` as `expected_revision` |
-| Changed file between pages | Reject continuation; restart at offset zero                                             |
-| Existing notes over 1 MiB  | Read in pages and search; whole-note mutation/recovery operations reject them           |
-| Append or patch            | Uses the complete internal preimage; resulting note must fit 1 MiB                      |
-| Exact search               | Up to 50 matching files, each with at most 256 bytes of excerpt                         |
-| Exact scan budget          | 128 MiB per search; return `complete: false` and the reason when reached                |
-| HTTP request envelope      | 6 MiB + 64 KiB, allowing JSON escaping of a 1 MiB note                                  |
+| Operation | Limit and behavior |
+|---|---|
+| New or updated note | 1,048,576 bytes (1 MiB); reject larger content without truncating or saving |
+| Read response content | At most 16,384 bytes (16 KiB); never split a UTF-8 character |
+| Continue reading | Supply `next_offset` as `offset` and the first page's `revision` as `expected_revision` |
+| Changed file between pages | Reject continuation; restart at offset zero |
+| Existing notes over 1 MiB | Read in pages and search; whole-note mutation/recovery operations reject them |
+| Append or patch | Uses the complete internal preimage; resulting note must fit 1 MiB |
+| Exact search | Up to 50 matching files, each with at most 256 bytes of excerpt |
+| Exact scan budget | 128 MiB per search; return `complete: false` and the reason when reached |
+| HTTP request envelope | 6 MiB + 64 KiB, allowing JSON escaping of a 1 MiB note |
 
 The read cap applies to `content`, excluding JSON metadata. Every page includes the full-file SHA-256 revision, total byte size, returned bytes, `has_more`, and `next_offset`. The server streams the file to compute its revision with bounded memory; it does not claim each page costs only 16 KiB of disk reads. Empty notes return empty content and no continuation.
 
