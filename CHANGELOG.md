@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2026.12.11-rev.6 — Lighter word search
 
 - Word search no longer holds a word list for every note at once. On a 1,900-note vault this cuts server memory after a few searches from about 430 MB to about 300 MB, with the same results.
 
