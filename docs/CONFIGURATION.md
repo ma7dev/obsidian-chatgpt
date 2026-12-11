@@ -26,6 +26,11 @@ limits:
 | `limits.note_bytes` | Maximum UTF-8 bytes for new and updated notes, 1–1,048,576 |
 | `limits.read_page_bytes` | Maximum UTF-8 content per read, 4–16,384 |
 | `limits.max_notes` | Most notes one listing, search, stats or backlink scan may walk, 1–1,000,000; default 100,000 |
+| `obsidian.vault_name` | Vault name used in `obsidian://open` links; default is the vault folder name |
+| `obsidian.daily_notes.folder`, `.format` | Daily-note folder and Moment-style date format (`YYYY`, `MM`, `DD`, `ddd`, `MMMM`, `[text]` and similar). Default: the vault's `.obsidian/daily-notes.json`, then `YYYY-MM-DD` in the vault root |
+| `obsidian.templates_folder` | Folder for `list_templates_tool`. Default: the vault's `.obsidian/templates.json` |
+
+The `obsidian` section is optional. If you leave it out, the server reads only the `folder` and `format` fields of those two small Obsidian settings files. It never reads other `.obsidian` files. Daily-note and template folders still need read access in the policy.
 
 The upper bounds are protocol safety ceilings, independent of an owner's preferences. HTTP envelope limits still allow JSON escaping at the maximum supported size. Size settings may be lowered without recompiling the service. Character boundaries, revisions, no-overwrite creation and path safety remain enforced in code.
 

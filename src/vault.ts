@@ -21,15 +21,21 @@ export class Vault {
     readonly policy: Policy = readOnlyPolicy,
     readonly settings: Settings = loadSettings(undefined, root),
   ) {}
-  async resolve(name: string, write = false) {
+  async resolve(name: string, write = false, extension: FileKind = ".md") {
     const parts = name.split("/");
     if (
       path.isAbsolute(name) ||
       name.includes("\\") ||
       parts.some((p) => !p || p === ".." || p.startsWith(".")) ||
-      !name.endsWith(".md")
+      !name.endsWith(extension)
     )
-      throw Error("Invalid Markdown path");
+      throw Error(
+        extension === ".md"
+          ? "Invalid Markdown path"
+          : `Invalid ${extension} path`,
+      );
+    if (write && extension !== ".md")
+      throw Error("Only Markdown notes can be written");
     if (!permitted(this.policy, name, write))
       throw Error("Path denied by server policy");
     let current = await fs.realpath(this.root);
@@ -45,8 +51,8 @@ export class Vault {
     return current;
   }
   /** Internal mutation preimage. Never use a partial page as an edit preimage. */
-  async readWhole(name: string) {
-    const file = await this.resolve(name);
+  async readWhole(name: string, extension: FileKind = ".md") {
+    const file = await this.resolve(name, false, extension);
     const handle = await fs.open(
       file,
       constants.O_RDONLY | constants.O_NOFOLLOW,
@@ -164,7 +170,7 @@ export class Vault {
     }
   }
   /** Sorted policy-visible notes, optionally only below one vault-relative directory. */
-  async list(directory = "") {
+  async list(directory = "", extension: FileKind = ".md") {
     if (directory) {
       const parts = directory.split("/");
       if (
@@ -205,7 +211,7 @@ export class Vault {
           await walk(name);
         else if (
           entry.isFile() &&
-          name.endsWith(".md") &&
+          name.endsWith(extension) &&
           permitted(this.policy, name)
         )
           result.push(name);
@@ -345,3 +351,6 @@ export class Vault {
     }
   }
 }
+
+/** File types the vault reads. Only Markdown notes are ever written. */
+export type FileKind = ".md" | ".canvas" | ".base";

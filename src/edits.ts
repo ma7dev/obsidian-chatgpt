@@ -1,4 +1,6 @@
 import { updateProperties } from "./metadata.js";
+import { insertUnderHeading } from "./sections.js";
+import { setTaskStatus } from "./tasks.js";
 
 /** How each edit tool turns the current note text into the next one. */
 export const EDIT_BUILDERS: Record<
@@ -14,4 +16,8 @@ export const EDIT_BUILDERS: Record<
   },
   update_note_properties_tool: (current, args) =>
     updateProperties(current, args.set, args.remove),
+  insert_under_heading_tool: (current, args) =>
+    insertUnderHeading(current, args.heading, args.content, args.position),
+  set_task_status_tool: (current, args) =>
+    setTaskStatus(current, args.line, args.status),
 };

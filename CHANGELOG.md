@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026.12.11-rev.3 — Graph, tags, ranked search and Obsidian file types
+
+- Graph: outgoing links, unresolved links, orphans, dead ends, local neighborhoods and the shortest link path between two notes.
+- Retrieval: ranked search with snippets, heading paths and folder, tag and property filters. Also tags, name and alias lookup, heading and block reads, daily notes and tasks.
+- Writing: insert under a heading, tick tasks, create notes from templates, and `format_warnings` on every create and edit. Plus a format check tool and a short Obsidian Markdown guide.
+- Obsidian files: read Canvas files and run Bases views with a safe filter subset that fails closed. `list_notes_tool` gains `kind`.
+- Note results include `obsidian://open` links. The new optional `obsidian` settings section sets the vault name and daily-note and template folders.
+- Every new tool follows the read policy. Notes hidden by policy never appear, even when a visible note links to them.
+
 ## 2026.12.11-rev.2 — Cursor works again over stdio
 
 - Fix: local stdio accepts the `2025-11-25` handshake again. Today's earlier releases refused it, so Cursor could not connect. HTTPS still requires `2026-07-28`.

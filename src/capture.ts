@@ -12,6 +12,7 @@ export async function capture(
   requestId: string,
   directory = vault.settings.capture.directory,
   now = () => new Date(),
+  template?: CaptureTemplate,
 ) {
   assertNoteSize(content, vault.settings.limits.note_bytes);
   title = captureTitle(title);
@@ -27,6 +28,9 @@ export async function capture(
   )
     throw Error("Invalid destination directory");
   const timestamp = now();
+  const body = template ? template.render(timestamp) : content;
+  assertNoteSize(body, vault.settings.limits.note_bytes);
+  const bodyRevision = createHash("sha256").update(body).digest("hex");
   const filename = (ordinal: number) =>
     directory +
     "/" +
@@ -42,7 +46,14 @@ export async function capture(
     );
   await vault.resolve(filename(1), true);
   const digest = createHash("sha256")
-    .update(JSON.stringify({ title, content, directory }))
+    .update(
+      JSON.stringify({
+        title,
+        content,
+        directory,
+        ...(template ? { template: template.key } : {}),
+      }),
+    )
     .digest("hex");
   const dir = path.join(vault.journal, "captures");
   await fs.mkdir(dir, { recursive: true, mode: 0o700 });
@@ -66,7 +77,11 @@ export async function capture(
           );
         throw error;
       });
-      if (note.content !== content)
+      if (
+        receipt.content_revision
+          ? note.revision !== receipt.content_revision
+          : note.content !== content
+      )
         throw Error("Previous capture changed; read it before retrying");
       return {
         path: receipt.path,
@@ -98,6 +113,7 @@ export async function capture(
           digest,
           path: selected,
           created_at: timestamp.toISOString(),
+          content_revision: bodyRevision,
         }),
       );
       await record.sync();
@@ -105,7 +121,7 @@ export async function capture(
       await record.close();
     }
     const result = await vault
-      .write(selected, content, undefined, true)
+      .write(selected, body, undefined, true)
       .catch(async (e) => {
         if (e instanceof NotAppliedError) await fs.unlink(receiptPath);
         throw e;
@@ -119,4 +135,10 @@ export async function capture(
     await lock.close();
     await fs.unlink(lockPath);
   }
+}
+
+/** A template applied at capture time; `key` identifies it for idempotent retries. */
+export interface CaptureTemplate {
+  key: string;
+  render: (timestamp: Date) => string;
 }

@@ -62,6 +62,20 @@ const schema = z
         read_page_bytes: 16384,
         max_notes: 100000,
       }),
+    obsidian: z
+      .object({
+        vault_name: z.string().min(1).max(255).optional(),
+        daily_notes: z
+          .object({
+            folder: z.union([directory, z.literal("")]).default(""),
+            format: z.string().min(1).max(64).default("YYYY-MM-DD"),
+          })
+          .strict()
+          .optional(),
+        templates_folder: directory.optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type Settings = z.infer<typeof schema>;

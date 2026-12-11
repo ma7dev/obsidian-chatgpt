@@ -1,11 +1,11 @@
 import { lstat } from "node:fs/promises";
 import path from "node:path";
-import type { Vault } from "./vault.js";
+import type { FileKind, Vault } from "./vault.js";
 
 /** One page of sorted note paths. The cursor is the opaque last path of the previous page. */
 export async function listNotes(
   vault: Vault,
-  { directory = "", cursor, limit = 200 }: ListNotesInput,
+  { directory = "", cursor, limit = 200, kind = "note" }: ListNotesInput,
 ) {
   let after = "";
   if (cursor) {
@@ -13,7 +13,7 @@ export async function listNotes(
     if (!after || Buffer.from(after).toString("base64url") !== cursor)
       throw Error("Invalid cursor; restart without one");
   }
-  const notes = await vault.list(directory);
+  const notes = await vault.list(directory, FILE_KINDS[kind]);
   const start = after ? notes.findIndex((name) => name > after) : 0;
   const page = start < 0 ? [] : notes.slice(start, start + limit);
   const isComplete = start < 0 || start + limit >= notes.length;
@@ -115,8 +115,15 @@ export async function auditInboxNames(
   };
 }
 
+export const FILE_KINDS = {
+  note: ".md",
+  canvas: ".canvas",
+  base: ".base",
+} as const satisfies Record<string, FileKind>;
+
 interface ListNotesInput {
   directory?: string;
   cursor?: string;
   limit?: number;
+  kind?: keyof typeof FILE_KINDS;
 }

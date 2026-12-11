@@ -53,6 +53,32 @@ These tools require authentication, accept OAuth read scope and never modify not
 | `prepare_rename_note_tool` | Generate destination from YAML naming rules; preview all affected Markdown paths without editing notes |
 | `apply_rename_note_tool` | Always needs the owner's own confirmation for the exact prepared multi-file change; see [owner confirmation](docs/APPROVALS.md#owner-confirmation-for-deletes-and-renames) |
 
+## Obsidian features
+
+These tools understand links, tags, headings and Obsidian file types. They read every note the policy allows (up to a 32 MiB scan) and never show notes the policy hides. A link to a hidden note counts as unresolved. Results include an `obsidian://` link (`url`) that opens the note in the app.
+
+| Tool | What it does |
+|---|---|
+| `find_notes_tool` | Ranked search with snippets and the heading of each match. Filter by folder, tag and property. With no query, lists recent notes |
+| `read_note_section_tool` | Read one heading section (`Parent#Child` for nested ones) or one `^block` |
+| `resolve_note_tool` | Turn a name, `[[wikilink]]` or alias into a path |
+| `list_tags_tool` | Every tag with counts, or the notes with one tag (nested tags included) |
+| `get_outgoing_links_tool` | Notes one note links to, plus unresolved names and attachments |
+| `find_link_issues_tool` | Unresolved links, orphans (nothing links in) or dead ends (nothing links out) |
+| `get_note_neighborhood_tool` | Notes within 1–3 link hops, with the links between them |
+| `find_link_path_tool` | Shortest chain of links between two notes |
+| `list_tasks_tool` | Open or done `- [ ]` tasks with line numbers |
+| `get_daily_note_tool` | Path and status of the daily note for a date |
+| `list_templates_tool` | Notes in the templates folder; pass one as `template` to `capture_note_tool` |
+| `read_canvas_tool` | Cards and connections of a `.canvas` file |
+| `query_base_tool` | Rows of one view of a `.base` file. Unsupported filters fail instead of showing more notes; formulas are not run |
+| `check_note_format_tool` | Find broken properties, unknown callouts, bad block IDs, unclosed code blocks and unresolved links |
+| `get_markdown_guide_tool` | Short guide to Obsidian Markdown for the model |
+| `insert_under_heading_tool` | Add text at the start or end of one heading's section |
+| `set_task_status_tool` | Tick or untick one task by line |
+
+The last two are edits: they need the note's revision and follow the normal edit approval rules. Creates and edits also return `format_warnings` when the saved note has formatting problems. Warnings never block a write. `list_notes_tool` lists Canvas and Bases files with `kind: canvas` or `kind: base`. Daily-note and template folders come from the vault's Obsidian settings unless the server settings set them (see [configuration](docs/CONFIGURATION.md)). They still need read access in the policy.
+
 Metadata uses selected MIT-licensed upstream modules; see [provenance](NOTICE.md). Metadata parsing rejects lines over 8,192 characters promptly; text search and ordinary reads still support those notes. Rename requires a complete scan of policy-visible Markdown (maximum 32 MiB, 100 changed files, 8 MiB plan) and fails if any required note cannot be parsed or written. It repairs supported Markdown/wikilinks and frontmatter links, including relative links in the moved note. It does **not** repair Canvas, Bases, reference-style Markdown or links outside the read scope. Preview that scope before approval. It is a recoverable sequence of writes, not an atomic cross-file transaction. External editors and Sync do not share the server lock.
 
 Same-day package revisions use `YYYY.M.D-rev.N` and are published on npm `latest`. Always pin the full version for deployment. These are SemVer prerelease identifiers; use `latest` or the exact version rather than assuming a date-only version range selects them.
