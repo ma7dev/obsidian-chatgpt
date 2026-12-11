@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026.12.11-rev.5 — Switches for heavier features
+
+- New `features` settings with `light`, `standard` and `full` presets, plus single switches for the scan cache, the tools that read the whole vault, the graph view and search by meaning. Tools that are off are hidden, so the AI does not see them. Changing these switches does not reset chat approvals.
+- Search by meaning can run a managed llama.cpp engine: it starts on the first search, listens on `127.0.0.1` only with a new key each time, runs at low priority with a thread cap and stops when idle. Or keep using your own engine with `EMBEDDINGS_URL`.
+- New notes are embedded in the background by default, one build per vault, and searches no longer wait to embed. `build` and `index_budget_seconds` change that.
+- Docker: an optional `embeddings` profile runs llama.cpp in its own locked-down container. `EMBEDDINGS_URL` may now use plain HTTP to private network hosts and Docker service names.
+- When search by meaning is on, a search now uses only notes already embedded unless `build: on_search` is set.
+
 ## 2026.12.11-rev.4 — Graph view, search by meaning and faster scans
 
 - `show_graph_tool` shows the notes around one note as an interactive graph in apps that support MCP Apps (Claude, ChatGPT, VS Code). Click a note to open it in Obsidian or load its links. Other apps get the same data as text.

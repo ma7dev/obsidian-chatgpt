@@ -8,6 +8,7 @@ import {
   type LinkResolver,
 } from "./upstream/linkResolution.js";
 import type { Vault } from "./vault.js";
+import { scanCacheOn } from "./features.js";
 
 export const SCAN_BYTE_BUDGET = 32 * 1024 * 1024;
 
@@ -36,6 +37,8 @@ export async function indexNotes(vault: Vault): Promise<NoteIndex> {
     vault.policy,
     vault.settings.limits.note_bytes,
   ]);
+  const isCached = scanCacheOn(vault.settings);
+  if (!isCached) CACHE.delete(key);
   const previous = CACHE.get(key) ?? new Map<string, CachedNote>();
   const current = new Map<string, CachedNote>();
   let bytes = 0,
@@ -70,7 +73,7 @@ export async function indexNotes(vault: Vault): Promise<NoteIndex> {
     }
   }
   CACHE.delete(key);
-  CACHE.set(key, current);
+  if (isCached) CACHE.set(key, current);
   while (CACHE.size > MAX_CACHED_VAULTS)
     CACHE.delete(CACHE.keys().next().value!);
   return {

@@ -68,7 +68,7 @@ These tools understand links, tags, headings and Obsidian file types. They read 
 | `get_note_neighborhood_tool` | Notes within 1–3 link hops, with the links between them |
 | `find_link_path_tool` | Shortest chain of links between two notes |
 | `show_graph_tool` | Interactive graph of the notes around one note. Claude, ChatGPT and other apps with MCP Apps show it as a view you can click; others get the same data as text |
-| `find_similar_notes_tool` | Notes close in meaning to one note (needs [search by meaning](docs/CONFIGURATION.md#search-by-meaning-optional)) |
+| `find_similar_notes_tool` | Notes close in meaning to one note (needs [search by meaning](docs/CONFIGURATION.md#search-by-meaning)) |
 | `list_tasks_tool` | Open or done `- [ ]` tasks with line numbers |
 | `get_daily_note_tool` | Path and status of the daily note for a date |
 | `list_templates_tool` | Notes in the templates folder; pass one as `template` to `capture_note_tool` |
@@ -79,7 +79,7 @@ These tools understand links, tags, headings and Obsidian file types. They read 
 | `insert_under_heading_tool` | Add text at the start or end of one heading's section |
 | `set_task_status_tool` | Tick or untick one task by line |
 
-The last two are edits: they need the note's revision and follow the normal edit approval rules. Creates and edits also return `format_warnings` when the saved note has formatting problems. Warnings never block a write. `list_notes_tool` lists Canvas and Bases files with `kind: canvas` or `kind: base`. Daily-note and template folders come from the vault's Obsidian settings unless the server settings set them (see [configuration](docs/CONFIGURATION.md)). They still need read access in the policy.
+Use the `features` settings to turn off tools that read the whole vault, the scan cache or search by meaning on small machines; the `light` preset turns all of them off (see [configuration](docs/CONFIGURATION.md#features-that-use-more-memory-or-cpu)). The last two are edits: they need the note's revision and follow the normal edit approval rules. Creates and edits also return `format_warnings` when the saved note has formatting problems. Warnings never block a write. `list_notes_tool` lists Canvas and Bases files with `kind: canvas` or `kind: base`. Daily-note and template folders come from the vault's Obsidian settings unless the server settings set them (see [configuration](docs/CONFIGURATION.md)). They still need read access in the policy.
 
 Metadata uses selected MIT-licensed upstream modules; see [provenance](NOTICE.md). Metadata parsing rejects lines over 8,192 characters promptly; text search and ordinary reads still support those notes. Rename requires a complete scan of policy-visible Markdown (maximum 32 MiB, 100 changed files, 8 MiB plan) and fails if any required note cannot be parsed or written. It repairs supported Markdown/wikilinks and frontmatter links, including relative links in the moved note. It does **not** repair Canvas, Bases, reference-style Markdown or links outside the read scope. Preview that scope before approval. It is a recoverable sequence of writes, not an atomic cross-file transaction. External editors and Sync do not share the server lock.
 

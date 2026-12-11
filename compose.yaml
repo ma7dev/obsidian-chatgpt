@@ -13,6 +13,9 @@ services:
       - OAUTH_APPROVAL_CLIENT_SECRET_FILE
       - NTFY_URL
       - NTFY_TOKEN_FILE
+      - EMBEDDINGS_URL
+      - EMBEDDINGS_MODEL
+      - EMBEDDINGS_API_KEY_FILE
       - TLS_CERT_FILE=/tls/fullchain.pem
       - TLS_KEY_FILE=/tls/privkey.pem
     volumes:
@@ -20,6 +23,7 @@ services:
       - ./.state:/state
       - ./config/server.yaml:/config/server.yaml:ro
       - ./secrets/tls:/tls:ro
+      - ./secrets/embeddings:/run/secrets/embeddings:ro
     ports: ["127.0.0.1:18741:18741"]
     read_only: true
     cap_drop: [ALL]
@@ -51,4 +55,45 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     mem_limit: 512m
+    pids_limit: 128
+  embeddings:
+    profiles: [embeddings]
+    image: ghcr.io/ggml-org/llama.cpp:server@sha256:9abaead7ab047ce5b15d20277e42436f0b6298323c2cd1bedf8732c7dda8226c
+    restart: unless-stopped
+    user: "1000:1000"
+    environment:
+      - LLAMA_CACHE=/models
+    command:
+      - -hf
+      - ${EMBEDDINGS_HF_MODEL:-ggml-org/embeddinggemma-300M-GGUF}
+      - --embeddings
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --api-key-file
+      - /run/secrets/embeddings/api-key
+      - --threads
+      - ${EMBEDDINGS_THREADS:-2}
+      - --threads-batch
+      - ${EMBEDDINGS_THREADS:-2}
+      - --prio
+      - "-1"
+      - -np
+      - "4"
+      - -c
+      - "8192"
+      - -b
+      - "2048"
+      - -ub
+      - "2048"
+    volumes:
+      - ./.state/models:/models
+      - ./secrets/embeddings:/run/secrets/embeddings:ro
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: ${EMBEDDINGS_CPUS:-2}
+    mem_limit: 1g
     pids_limit: 128

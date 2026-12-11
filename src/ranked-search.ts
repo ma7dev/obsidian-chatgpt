@@ -8,6 +8,7 @@ import {
   obsidianUrl,
   tagMatches,
   type IndexedNote,
+  type NoteIndex,
 } from "./note-index.js";
 import type { SemanticIndex } from "./semantic.js";
 import type { Vault } from "./vault.js";
@@ -16,7 +17,6 @@ const K1 = 1.2;
 const B = 0.75;
 const TITLE_WEIGHT = 3;
 const RRF_K = 60;
-const SEMANTIC_REFRESH_MS = 10_000;
 
 /**
  * Relevance-ranked search: BM25 over note text plus boosts for title, alias
@@ -26,9 +26,10 @@ const SEMANTIC_REFRESH_MS = 10_000;
 export async function findNotes(
   vault: Vault,
   input: FindInput,
-  semantic?: SemanticIndex,
+  byMeaning?: MeaningSearch,
 ) {
   const { query = "", directory, tag, properties = {}, limit = 20 } = input;
+  const semantic = byMeaning?.index;
   const mode = input.mode ?? (semantic ? "hybrid" : "keyword");
   if (mode !== "keyword" && !semantic)
     throw Error(
@@ -112,7 +113,7 @@ export async function findNotes(
   if (mode === "keyword") return keywordOnly();
   let status, meaning;
   try {
-    status = await semantic!.refresh(index, Date.now() + SEMANTIC_REFRESH_MS);
+    status = await refreshFor(byMeaning!, index);
     meaning = (
       await semantic!.search(
         index,
@@ -171,8 +172,9 @@ export async function similarNotes(
   vault: Vault,
   name: string,
   limit: number,
-  semantic?: SemanticIndex,
+  byMeaning?: MeaningSearch,
 ) {
+  const semantic = byMeaning?.index;
   if (!semantic)
     throw Error(
       "Search by meaning is off. The owner can turn it on with EMBEDDINGS_URL and EMBEDDINGS_MODEL",
@@ -180,10 +182,7 @@ export async function similarNotes(
   await vault.resolve(name);
   const index = await indexNotes(vault);
   if (!index.notes.has(name)) throw Error("Note not found");
-  const status = await semantic.refresh(
-    index,
-    Date.now() + SEMANTIC_REFRESH_MS,
-  );
+  const status = await refreshFor(byMeaning!, index);
   const hits = semantic.similar(index, name);
   if (!hits)
     return {
@@ -298,6 +297,22 @@ export function tokenize(text: string) {
 
 function escape(s: string) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Embeds changed notes within the search budget and asks for a background pass if some are left. */
+async function refreshFor(meaning: MeaningSearch, index: NoteIndex) {
+  const status = await meaning.index.refresh(
+    index,
+    Date.now() + meaning.budgetMs,
+  );
+  if (status.pending) meaning.onPending?.();
+  return status;
+}
+
+export interface MeaningSearch {
+  index: SemanticIndex;
+  budgetMs: number;
+  onPending?: () => void;
 }
 
 export const SEARCH_MODES = ["keyword", "semantic", "hybrid"] as const;

@@ -76,9 +76,35 @@ const schema = z
       })
       .strict()
       .optional(),
+    features: z
+      .object({
+        preset: z.enum(["light", "standard", "full"]).default("standard"),
+        scan_cache: z.boolean().optional(),
+        vault_tools: z.boolean().optional(),
+        graph_view: z.boolean().optional(),
+        semantic: z
+          .object({
+            enabled: z.boolean().optional(),
+            engine: z.enum(["external", "managed"]).optional(),
+            build: z.enum(["background", "on_search", "manual"]).optional(),
+            index_budget_seconds: z.number().int().min(0).max(120).optional(),
+            model: z.string().min(1).max(300).optional(),
+            threads: z.number().int().min(1).max(256).optional(),
+            idle_stop_minutes: z.number().int().min(1).max(1440).optional(),
+          })
+          .strict()
+          .optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type Settings = z.infer<typeof schema>;
+/** Settings that decide what an approval covers; resource switches are left out. */
+export function permissionSettings(settings: Settings) {
+  const { features: _features, ...rest } = settings;
+  return rest;
+}
 export function parseSettings(value: unknown): Settings {
   return schema.parse(value);
 }

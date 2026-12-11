@@ -69,16 +69,66 @@ Run `npx @ma7dev/obsidian-mcp config validate --config /path/config.yaml` before
 
 Relative filesystem paths resolve from the configuration directory. Unknown server fields are rejected. Keep TLS keys and OAuth client credentials outside the YAML and vault. [Policy example](../config/policy.example.yaml) enumerates hard read/write scopes, denials, legacy approval flag and chat defaults.
 
-## Search by meaning (optional)
+## Features that use more memory or CPU
 
-Search by meaning finds notes about the same idea even when they use other words. It is off by default. To turn it on, set these in the server environment and restart:
+The `features` section of the settings file turns heavier features on or off. Pick a `preset`, then override single switches. Over HTTPS, changes apply on the next request. A stdio session needs a restart. Changing these switches does not reset chat approvals.
+
+```yaml
+features:
+  preset: standard        # light, standard or full
+  scan_cache: true        # keep parsed notes in memory between calls
+  vault_tools: true       # tools that read every visible note
+  graph_view: true        # the clickable graph page for show_graph_tool
+  semantic:
+    enabled: true         # search by meaning
+    engine: managed       # managed or external
+    build: background     # background, on_search or manual
+    index_budget_seconds: 0
+    model: ggml-org/embeddinggemma-300M-GGUF
+    threads: 2
+    idle_stop_minutes: 10
+```
+
+| Preset | Scan cache | Vault tools | Graph view | Search by meaning |
+|---|---|---|---|---|
+| `light` | off | off | off | off |
+| `standard` (default) | on | on | on | on only when `EMBEDDINGS_URL` is set |
+| `full` | on | on | on | on |
+
+| Switch | What it costs | When it is off |
+|---|---|---|
+| `scan_cache` | About 4 MB of memory per 1 MB of visible note text, in each server process | Every vault tool reads all notes again, about 1 s per call on 2,000 notes |
+| `vault_tools` | CPU to read and parse every visible note | These tools are hidden: `find_notes_tool`, `find_similar_notes_tool`, `get_outgoing_links_tool`, `find_link_issues_tool`, `get_note_neighborhood_tool`, `show_graph_tool`, `find_link_path_tool`, `list_tags_tool`, `list_tasks_tool`, `resolve_note_tool`, `query_base_tool`. `search_notes_tool`, backlinks and stats still work |
+| `graph_view` | Very little | `show_graph_tool` and its page are hidden |
+| `semantic.enabled` | An embeddings engine: about 500 MB of memory while it runs, and CPU while it embeds | `find_similar_notes_tool` and the `mode` option of `find_notes_tool` are hidden |
+
+Hidden tools are not listed at all, so the AI does not spend context on them.
+
+### Search by meaning
+
+Search by meaning finds notes about the same idea even when they use other words. When it is on, `find_notes_tool` blends word and meaning results by default (`mode: hybrid`), and you can ask for `mode: keyword` or `mode: semantic`. `find_similar_notes_tool` lists notes close in meaning to one note. If the engine fails, hybrid search returns word results with a `semantic_error` note.
+
+| `semantic` field | Default | Meaning |
+|---|---|---|
+| `engine` | `external` when `EMBEDDINGS_URL` is set, else `managed` | `managed`: the server starts [llama.cpp](https://github.com/ggml-org/llama.cpp)'s `llama-server` on the first search, on this machine only, and stops it when idle. `external`: you run the engine and set `EMBEDDINGS_URL` |
+| `build` | `background` | `background`: embed changed notes in the background at low priority. `on_search`: embed them during searches. `manual`: only `obsidian-mcp embeddings build` |
+| `index_budget_seconds` | 10 for `on_search`, else 0 | Most time one search may spend embedding changed notes, 0–120. Notes not embedded yet still show up in word results |
+| `model` | `EMBEDDINGS_MODEL`, or `ggml-org/embeddinggemma-300M-GGUF` when managed | Managed: a Hugging Face GGUF repository or an absolute `.gguf` path. External: the model name sent to the endpoint |
+| `threads` | Half the CPU cores, 1–8 | CPU threads for the managed engine |
+| `idle_stop_minutes` | 10 | Managed: stop the engine after this long without use |
+
+Managed mode needs `llama-server` on the `PATH` (on a Mac: `brew install llama.cpp`), or set `LLAMA_SERVER_PATH`. The first start downloads the model. Later starts take about 1–2 seconds. The engine listens only on `127.0.0.1` and needs a new random key each time it starts. The key is kept in a private file in the journal folder, not on the command line. All server processes for one vault share one engine. It runs at low priority with the thread cap above.
+
+**Picking a model on a CPU-only machine.** EmbeddingGemma-300M gives the best results and works in many languages. On 14 CPU cores it embeds about 9 chunks a second, so a 2,000-note vault (about 17,000 chunks) takes about 30 minutes the first time. On a small 2–4 core server, expect 1.5–3 hours. `CompendiumLabs/bge-small-en-v1.5-gguf` is about 10 times faster but English only and a bit weaker. After the first build, only changed notes are embedded again. Changing the model embeds every note again.
+
+For an engine you run yourself, set these in the server environment:
 
 | Variable | Meaning |
 |---|---|
-| `EMBEDDINGS_URL` | An OpenAI-compatible `/embeddings` address, such as local Ollama at `http://127.0.0.1:11434/v1/embeddings`. Must use HTTPS unless it is on this machine. No user name or password in the URL |
-| `EMBEDDINGS_MODEL` | Model name, such as `nomic-embed-text` |
+| `EMBEDDINGS_URL` | An OpenAI-compatible `/embeddings` address, such as `http://127.0.0.1:8091/v1/embeddings`. Must use HTTPS unless the host is on this machine, a private network address or a one-word name such as a Docker service. No user name or password in the URL |
+| `EMBEDDINGS_MODEL` | Model name, such as `embeddinggemma` |
 | `EMBEDDINGS_API_KEY_FILE` | Optional file holding a key, sent as a `Bearer` token |
 
-When it is on, `find_notes_tool` blends word and meaning results (`mode: hybrid`) by default. You can ask for `mode: keyword` or `mode: semantic`. `find_similar_notes_tool` lists notes close in meaning to one note. If the embeddings server fails, hybrid search returns word results with a `semantic_error` note.
+For Docker, the `embeddings` profile in `compose.yaml` runs llama.cpp in its own container; see [setup](SETUP.md#search-by-meaning-in-docker).
 
-The server stores note vectors in `embeddings.sqlite` in the journal folder. It only embeds notes the read policy allows. It re-embeds a note only when the note changes, and drops notes that are deleted or hidden. A search embeds new or changed notes for up to 10 seconds, then answers; `semantic_index.pending` shows how many are left. To embed a large vault up front, run `obsidian-mcp embeddings build --config /path/config.yaml` with the same `EMBEDDINGS_` variables. Setups without `config.yaml` build the index a little at a time during searches. Changing the model re-embeds every note.
+The server stores note vectors in `embeddings.sqlite` in the journal folder. It only embeds notes the read policy allows, and it drops notes that are deleted or hidden. `semantic_index.pending` in search results shows how many notes are still waiting. To embed a whole vault now, run `obsidian-mcp embeddings build --config /path/config.yaml`.

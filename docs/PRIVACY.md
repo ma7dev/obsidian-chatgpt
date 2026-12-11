@@ -20,10 +20,11 @@ a delete or rename waits for you. The alert names the kind of change and
 links to the confirmation page. It never names notes or includes note text.
 Without the page, it includes the operation ID for the terminal command.
 
-If you turn on search by meaning (`EMBEDDINGS_URL`), the server sends the
-text of every note the read policy allows, and each search query, to that
-embeddings server. Use a server on your own machine, such as Ollama, to keep
-note text local. Vectors stay in the private journal folder.
+If you turn on search by meaning, the server sends the text of every note
+the read policy allows, and each search query, to the embeddings engine.
+The managed engine and the Docker `embeddings` profile run on your own
+machine, so note text stays there. An external `EMBEDDINGS_URL` sends it to
+that server. Vectors stay in the private journal folder.
 
 Disconnect an app using its account settings and the issuer's client or
 session controls. To cut off already-issued tokens from a particular

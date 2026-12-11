@@ -11,3 +11,15 @@ limits:
   read_page_bytes: 16384
   # Largest note count one listing, search or backlink scan may walk.
   max_notes: 100000
+# Optional. Turn heavier features on or off; see docs/CONFIGURATION.md.
+# features:
+#   preset: standard        # light, standard or full
+#   scan_cache: true
+#   vault_tools: true
+#   graph_view: true
+#   semantic:
+#     enabled: true
+#     engine: managed       # managed starts llama-server; external uses EMBEDDINGS_URL
+#     build: background     # background, on_search or manual
+#     threads: 2
+#     idle_stop_minutes: 10

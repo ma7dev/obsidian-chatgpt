@@ -6,12 +6,13 @@ import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
 import type { Policy } from "./policy.js";
 import { permitted } from "./policy.js";
-import type { Settings } from "./settings.js";
+import { permissionSettings, type Settings } from "./settings.js";
 import { Permissions, type Operation } from "./permissions.js";
 import { Vault } from "./vault.js";
 import { health } from "./health.js";
 import { indexNotes } from "./note-index.js";
-import { embeddingsConfig, semanticIndex } from "./semantic.js";
+import { semanticFor } from "./semantic.js";
+import { resolveFeatures } from "./features.js";
 import {
   describeOwnerOperation,
   findPendingOwnerOperation,
@@ -43,10 +44,12 @@ export async function operator(
     };
   if (command === "health") return health(c.vault, journal, c.syncStatus);
   if (command === "embeddings build") {
-    const config = embeddingsConfig(process.env);
-    if (!config)
-      throw Error("Set EMBEDDINGS_URL and EMBEDDINGS_MODEL to build the index");
-    return semanticIndex(journal, config).refresh(await indexNotes(vault));
+    const semantic = semanticFor(journal, resolveFeatures(c.settings).semantic);
+    if (!semantic)
+      throw Error(
+        "Search by meaning is off. Set EMBEDDINGS_URL and EMBEDDINGS_MODEL, or turn on features.semantic",
+      );
+    return semantic.refresh(await indexNotes(vault));
   }
   if (command === "locks clear") {
     if (!args.offline)
@@ -141,7 +144,7 @@ export async function operator(
       args.chat,
       c.policy,
       () => Date.now(),
-      c.settings,
+      permissionSettings(c.settings),
     );
     try {
       return {

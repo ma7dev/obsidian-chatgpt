@@ -1,21 +1,33 @@
-import { readFileSync, mkdirSync } from "node:fs";
+import {
+  closeSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { logEvent } from "./audit-log.js";
+import { isIP } from "node:net";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { IndexedNote, NoteIndex } from "./note-index.js";
+import type { SemanticFeature } from "./features.js";
+import { managedEngine } from "./llama-engine.js";
 
 const CHUNK_CHARS = 1200;
 const MAX_CHUNKS_PER_NOTE = 40;
 const BATCH = 32;
 const REQUEST_TIMEOUT_MS = 60_000;
-const LOOPBACK = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+const QUERY_ENGINE_WAIT_MS = 20_000;
+const LOOPBACK = new Set(["localhost", "127.0.0.1", "::1"]);
 
 /**
- * Optional search by meaning. Off unless the owner sets EMBEDDINGS_URL to an
- * OpenAI-compatible /embeddings endpoint (for example local Ollama). Only
+ * Search by meaning through an OpenAI-compatible /embeddings endpoint. Only
  * policy-visible note text is sent there, and only visible notes are returned.
  */
 export function embeddingsConfig(
   env: NodeJS.ProcessEnv,
+  model = env.EMBEDDINGS_MODEL,
 ): EmbeddingsConfig | undefined {
   if (!env.EMBEDDINGS_URL) {
     if (env.EMBEDDINGS_MODEL || env.EMBEDDINGS_API_KEY_FILE)
@@ -29,36 +41,95 @@ export function embeddingsConfig(
     throw Error("EMBEDDINGS_URL must not contain credentials");
   if (
     url.protocol !== "https:" &&
-    !(url.protocol === "http:" && LOOPBACK.has(url.hostname))
+    !(url.protocol === "http:" && privateHost(url.hostname))
   )
-    throw Error("EMBEDDINGS_URL must use HTTPS unless it is on this machine");
-  if (!env.EMBEDDINGS_MODEL)
-    throw Error("EMBEDDINGS_URL needs EMBEDDINGS_MODEL");
-  return {
-    url: url.href,
-    model: env.EMBEDDINGS_MODEL,
-    apiKey: env.EMBEDDINGS_API_KEY_FILE
-      ? readFileSync(env.EMBEDDINGS_API_KEY_FILE, "utf8").trim()
-      : undefined,
-  };
+    throw Error(
+      "EMBEDDINGS_URL must use HTTPS unless it is on this machine or a private network",
+    );
+  if (!model) throw Error("EMBEDDINGS_URL needs EMBEDDINGS_MODEL");
+  const apiKey = env.EMBEDDINGS_API_KEY_FILE
+    ? readFileSync(env.EMBEDDINGS_API_KEY_FILE, "utf8").trim()
+    : undefined;
+  return { model, endpoint: async () => ({ url: url.href, apiKey }) };
+}
+
+/** The shared index for one journal and setup, or undefined when search by meaning is off. */
+export function semanticFor(
+  journal: string,
+  feature: SemanticFeature | undefined,
+  env: NodeJS.ProcessEnv = process.env,
+) {
+  if (!feature) return undefined;
+  const key = JSON.stringify([
+    journal,
+    feature,
+    env.EMBEDDINGS_URL,
+    env.EMBEDDINGS_API_KEY_FILE,
+    env.LLAMA_SERVER_PATH,
+  ]);
+  const cached = INDEXES.get(key);
+  if (cached) return cached;
+  let config: EmbeddingsConfig;
+  if (feature.engine === "external") {
+    const external = embeddingsConfig(env, feature.model);
+    if (!external)
+      throw Error("features.semantic.engine external needs EMBEDDINGS_URL");
+    config = external;
+  } else {
+    const engine = managedEngine({
+      journal,
+      model: feature.model,
+      threads: feature.threads,
+      idleStopMs: feature.idleStopMs,
+      binary: env.LLAMA_SERVER_PATH,
+    });
+    config = {
+      model: feature.model,
+      endpoint: (waitMs) => engine.endpoint(waitMs),
+    };
+  }
+  const index = semanticIndex(journal, config);
+  INDEXES.set(key, index);
+  return index;
+}
+const INDEXES = new Map<string, SemanticIndex>();
+
+/** Loopback, single-label names (such as a Docker service) and private IP ranges. */
+function privateHost(hostname: string) {
+  const host = hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  if (LOOPBACK.has(host)) return true;
+  const ip = isIP(host);
+  if (ip === 4) {
+    const [a, b] = host.split(".").map(Number);
+    return (
+      a === 10 ||
+      a === 127 ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168)
+    );
+  }
+  if (ip === 6) return /^f[cd]/.test(host);
+  return !host.includes(".");
 }
 
 export function semanticIndex(journal: string, config: EmbeddingsConfig) {
   mkdirSync(journal, { recursive: true, mode: 0o700 });
   const open = () => {
     const db = new DatabaseSync(path.join(journal, "embeddings.sqlite"));
+    db.exec("PRAGMA journal_mode=WAL; PRAGMA busy_timeout=10000;");
     db.exec(`CREATE TABLE IF NOT EXISTS chunks(
       path TEXT NOT NULL, ord INTEGER NOT NULL, revision TEXT NOT NULL,
       model TEXT NOT NULL, start INTEGER NOT NULL, vector BLOB NOT NULL,
       PRIMARY KEY(path, ord))`);
     return db;
   };
-  const embed = async (texts: string[]) => {
-    const response = await fetch(config.url, {
+  const embed = async (texts: string[], waitMs?: number) => {
+    const { url, apiKey } = await config.endpoint(waitMs);
+    const response = await fetch(url, {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        ...(config.apiKey ? { authorization: `Bearer ${config.apiKey}` } : {}),
+        ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
       },
       body: JSON.stringify({ model: config.model, input: texts }),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -94,7 +165,7 @@ export function semanticIndex(journal: string, config: EmbeddingsConfig) {
       );
       let done = 0;
       for (const note of stale) {
-        if (Date.now() > deadline) break;
+        if (Date.now() >= deadline) break;
         const chunks = chunkNote(note);
         const vectors: Float32Array[] = [];
         for (let i = 0; i < chunks.length; i += BATCH)
@@ -189,7 +260,7 @@ export function semanticIndex(journal: string, config: EmbeddingsConfig) {
     model: config.model,
     refresh,
     async search(index: NoteIndex, query: string, candidates: Set<string>) {
-      const [vector] = await embed([query]);
+      const [vector] = await embed([query], QUERY_ENGINE_WAIT_MS);
       return rank(vector, vectors(index, candidates));
     },
     /** Notes closest in meaning to one note, from its stored chunks. */
@@ -203,6 +274,61 @@ export function semanticIndex(journal: string, config: EmbeddingsConfig) {
       return rank(normalize(Array.from(mean)), stored, name);
     },
   };
+}
+
+/**
+ * Embeds every changed note in the background, one build per journal across
+ * processes. A lock file names the builder; a dead builder's lock is taken over.
+ */
+export function backgroundBuild(
+  journal: string,
+  semantic: SemanticIndex,
+  load: () => Promise<NoteIndex>,
+) {
+  if (BUILDING.has(journal)) return BUILDING.get(journal)!;
+  const lock = path.join(journal, "embeddings-build.lock");
+  const run = (async () => {
+    try {
+      closeSync(openSync(lock, "wx", 0o600));
+    } catch {
+      const holder = Number(readFileSync(lock, "utf8") || 0);
+      if (holder && processAlive(holder)) return;
+      rmSync(lock, { force: true });
+      closeSync(openSync(lock, "wx", 0o600));
+    }
+    writeFileSync(lock, String(process.pid));
+    const started = Date.now();
+    try {
+      const status = await semantic.refresh(await load());
+      logEvent("embeddings_build", {
+        outcome: "ok",
+        indexed: status.indexed,
+        pending: status.pending,
+        ms: Date.now() - started,
+      });
+    } catch {
+      logEvent("embeddings_build", {
+        outcome: "error",
+        ms: Date.now() - started,
+      });
+    } finally {
+      rmSync(lock, { force: true });
+    }
+  })()
+    .catch(() => {})
+    .finally(() => BUILDING.delete(journal));
+  BUILDING.set(journal, run);
+  return run;
+}
+const BUILDING = new Map<string, Promise<void>>();
+
+function processAlive(pid: number) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "EPERM";
+  }
 }
 
 /** Heading sections split on paragraph breaks, each prefixed with title and heading. */
@@ -268,7 +394,6 @@ export interface SemanticHit {
 }
 
 interface EmbeddingsConfig {
-  url: string;
   model: string;
-  apiKey?: string;
+  endpoint: (waitMs?: number) => Promise<{ url: string; apiKey?: string }>;
 }

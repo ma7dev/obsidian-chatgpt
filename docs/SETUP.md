@@ -50,6 +50,25 @@ docker compose logs --tail=50 sync
 
 Choose any Sync exclusions for your own vault. API policy and Sync exclusions are independent; excluded API paths may still exist on disk. Budget storage for attachments. Do not run two Sync processes against the same directory.
 
+## Search by meaning in Docker
+
+Search by meaning is optional. The `embeddings` profile runs llama.cpp in a separate container on CPU. It has no ports open to the outside, a 1 GB memory cap and 2 CPUs by default. Only the vault container can reach it, and only with a key.
+
+```bash
+mkdir -p secrets/embeddings .state/models
+openssl rand -hex 24 > secrets/embeddings/api-key
+chmod 644 secrets/embeddings/api-key
+cat >> .env <<'ENV'
+EMBEDDINGS_URL=http://embeddings:8080/v1/embeddings
+EMBEDDINGS_MODEL=embeddinggemma
+EMBEDDINGS_API_KEY_FILE=/run/secrets/embeddings/api-key
+ENV
+docker compose --profile embeddings up -d embeddings
+docker compose up -d --force-recreate vault
+```
+
+The first start downloads the model into `.state/models`. Then the vault embeds every visible note once in the background, which can take a few hours on a small server. Searches keep working with word results meanwhile. Change `EMBEDDINGS_THREADS`, `EMBEDDINGS_CPUS` or `EMBEDDINGS_HF_MODEL` in `.env` to trade speed for CPU. To turn it off, remove the three `EMBEDDINGS_` lines, run `docker compose --profile embeddings stop embeddings` and recreate the vault container. See [configuration](CONFIGURATION.md#features-that-use-more-memory-or-cpu) for the `features` switches.
+
 ## Test writes and device delivery
 
 Back up first. If using Sync, stop the continuous process before enabling uploads:
