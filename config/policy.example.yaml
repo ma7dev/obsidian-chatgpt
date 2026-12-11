@@ -2,7 +2,7 @@
 # '*' = all, 'folder/' = descendants, 'Note.md' = exact path. Deny wins.
 # Writes are opt-in: for example write: ['Inbox/'].
 version: 1
-read: ['*']
+read: ["*"]
 write: []
 deny: []
 deny_write_names: [AGENTS.md, CLAUDE.md, _AI_INSTRUCTIONS.md]

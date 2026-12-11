@@ -268,3 +268,50 @@ test("Opt-in operation approvals work without chat identity and never retain gra
     /conversation identity/,
   );
 });
+test("An agent can edit its own tagged inbox notes and cannot edit another agent's", async (t) => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "permissions-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const settings = {
+    capture: {
+      directory: "00 inbox",
+      agent: "chatgpt",
+      filename: "{date} {time} ({agent}) {title}.md",
+      alternate_filename: "({agent}) {title}.md",
+      timezone: "UTC",
+    },
+  };
+  const s = new Permissions(
+    dir,
+    "alice",
+    "chat-a",
+    { ...policy, auto_create_directories: ["00 inbox/"] },
+    () => 1000,
+    settings,
+  );
+  t.after(() => s.close());
+  assert.equal(
+    s.decision(op("edit", "00 inbox/2026-12-11 1300 (chatgpt) Plan.md")).reason,
+    "agent_owned_note",
+  );
+  assert.equal(
+    s.decision(op("edit", "00 inbox/2026-12-11 1300 (gemini) Plan.md")).reason,
+    "other_agent_note",
+  );
+  assert.equal(
+    s.decision(op("create", "00 inbox/2026-12-11 1300 (chatgpt) New.md"))
+      .reason,
+    "automatic_create_directory",
+  );
+  assert.equal(
+    s.decision(op("create", "00 inbox/untagged.md")).reason,
+    "other_agent_note",
+  );
+  // Folder grants still cannot rewrite another agent's note.
+  const folder = op("folder", "00 inbox");
+  const pending = await s.execute(folder, async () => ({ granted: true }));
+  await s.execute(folder, async () => ({ granted: true }), pending.approval_id);
+  assert.equal(
+    s.decision(op("edit", "00 inbox/2026-12-11 1300 (gemini) Plan.md")).reason,
+    "other_agent_note",
+  );
+});

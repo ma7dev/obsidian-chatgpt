@@ -43,6 +43,7 @@ export async function capture(
         directory.startsWith(vault.settings.capture.directory + "/")
         ? vault.settings.capture.filename
         : vault.settings.capture.alternate_filename,
+      vault.settings.capture.agent,
     );
   await vault.resolve(filename(1), true);
   const digest = createHash("sha256")

@@ -40,3 +40,25 @@ test("Capture titles normalize predictably and reject unsafe or oversized names"
   ])
     assert.throws(() => captureTitle(bad));
 });
+test("Capture filenames can stamp a configured agent label", () => {
+  assert.equal(
+    captureFilename(
+      "Vault plan",
+      new Date("2026-12-08T10:00:00Z"),
+      1,
+      "Asia/Riyadh",
+      "{date} {time} ({agent}) {title}.md",
+      "chatgpt",
+    ),
+    "2026-12-08 1300 (chatgpt) Vault plan.md",
+  );
+  assert.throws(() =>
+    captureFilename(
+      "Vault plan",
+      new Date("2026-12-08T10:00:00Z"),
+      1,
+      "UTC",
+      "{date} {time} ({agent}) {title}.md",
+    ),
+  );
+});

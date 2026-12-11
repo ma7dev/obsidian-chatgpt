@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026.12.11-rev.8 — Per-agent inbox tags
+
+- New `capture.agent` setting and `{agent}` filename placeholder. Notes can look like `00 inbox/2026-12-11 2154 (chatgpt) Title.md`.
+- A connection with an agent label can create in the capture directory and edit notes stamped with its own tag. It cannot edit another agent's tagged notes, even with a folder grant.
+- Use with `write_access: policy` so the YAML and chat approvals decide writes, not the OAuth write scope alone.
+
 ## 2026.12.11-rev.7 — Antigravity plugin
 
 - New Antigravity plugin in `antigravity/`. It runs this exact version through `npx` and reads `~/.config/obsidian-mcp/config.yaml`. Install it with `agy plugin install ./antigravity`.

@@ -31,6 +31,8 @@ export type Operation = {
 export class Permissions {
   readonly db: DatabaseSync;
   readonly policyKey: string;
+  readonly agent?: string;
+  readonly captureDirectory?: string;
   constructor(
     directory: string,
     readonly actor: string,
@@ -39,6 +41,18 @@ export class Permissions {
     readonly now = () => Date.now(),
     configuration: unknown = null,
   ) {
+    const capture =
+      configuration &&
+      typeof configuration === "object" &&
+      "capture" in configuration
+        ? (
+            configuration as {
+              capture?: { agent?: string; directory?: string };
+            }
+          ).capture
+        : undefined;
+    this.agent = capture?.agent;
+    this.captureDirectory = capture?.directory;
     mkdirSync(directory, { recursive: true, mode: 0o700 });
     const file = path.join(directory, "permissions.sqlite");
     this.db = new DatabaseSync(file);
@@ -87,12 +101,27 @@ export class Permissions {
     )
       return { allowed: false, reason: "explicit_approval_required" };
     if (
+      this.agent &&
+      this.captureDirectory &&
+      inCapture(op.path, this.captureDirectory) &&
+      !agentOwns(op.path, this.agent)
+    )
+      return { allowed: false, reason: "other_agent_note" };
+    if (
       op.action === "create" &&
       (this.policy.auto_create_directories ?? []).some(
         (d) => d === "*" || op.path.startsWith(d.replace(/\/$/, "") + "/"),
       )
     )
       return { allowed: true, reason: "automatic_create_directory" };
+    if (
+      op.action === "edit" &&
+      this.agent &&
+      this.captureDirectory &&
+      inCapture(op.path, this.captureDirectory) &&
+      agentOwns(op.path, this.agent)
+    )
+      return { allowed: true, reason: "agent_owned_note" };
     if (!this.chat) return { allowed: false, reason: "missing_chat_identity" };
     const rows = this.db
       .prepare(
@@ -295,4 +324,18 @@ export class Permissions {
     }
     return op;
   }
+}
+
+function inCapture(name: string, directory: string) {
+  return name.startsWith(directory.replace(/\/$/, "") + "/");
+}
+
+/** Notes this agent stamped in the capture directory, by filename tag. */
+function agentOwns(name: string, agent: string) {
+  const base = path.posix.basename(name);
+  const tag = `(${agent})`;
+  const i = base.indexOf(tag);
+  return (
+    i > 0 && base[i - 1] === " " && /[ .]/.test(base[i + tag.length] ?? "")
+  );
 }

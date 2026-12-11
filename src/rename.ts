@@ -71,6 +71,7 @@ export async function prepareRename(
       1,
       v.settings.capture.timezone,
       template,
+      v.settings.capture.agent,
     );
   if (source === to || !isLinkableName(path.posix.basename(to)))
     throw Error("Choose a different, linkable destination title");

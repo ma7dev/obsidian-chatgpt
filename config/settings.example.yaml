@@ -3,9 +3,11 @@ version: 1
 capture:
   directory: Inbox
   timezone: UTC
-  # Supported placeholders: {date} = YYYY-MM-DD, {time} = HHmm, {title}.
-  filename: '{date} {time} {title}.md'
-  alternate_filename: '{title}.md'
+  # Supported placeholders: {date} = YYYY-MM-DD, {time} = HHmm, {title}, optional {agent}.
+  # Set agent per connection when several apps share one inbox.
+  # agent: chatgpt
+  filename: "{date} {time} {title}.md"
+  alternate_filename: "{title}.md"
 limits:
   note_bytes: 1048576
   read_page_bytes: 16384

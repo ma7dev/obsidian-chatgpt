@@ -67,7 +67,7 @@ export async function auditInboxNames(
 ) {
   const { directory, filename, timezone } = vault.settings.capture;
   const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const parts = filename.split(/(\{date\}|\{time\}|\{title\})/);
+  const parts = filename.split(/(\{date\}|\{time\}|\{title\}|\{agent\})/);
   const pattern = new RegExp(
     "^" +
       parts
@@ -76,9 +76,11 @@ export async function auditInboxNames(
             ? "(\\d{4}-\\d{2}-\\d{2})"
             : p === "{time}"
               ? "([0-2]\\d[0-5]\\d)"
-              : p === "{title}"
-                ? "(.+)"
-                : escape(p),
+              : p === "{agent}"
+                ? "([a-z][a-z0-9_-]{0,31})"
+                : p === "{title}"
+                  ? "(.+)"
+                  : escape(p),
         )
         .join("") +
       "$",
@@ -96,6 +98,7 @@ export async function auditInboxNames(
       const value = match[i + 1];
       if (token === "{time}") return Number(value.slice(0, 2)) > 23;
       if (token === "{title}") return !value.trim();
+      if (token === "{agent}") return !/^[a-z][a-z0-9_-]{0,31}$/.test(value);
       const date = new Date(value + "T00:00:00Z");
       return (
         !Number.isFinite(date.getTime()) ||

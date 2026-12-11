@@ -18,10 +18,16 @@ const template = z
     (s) =>
       s.includes("{title}") &&
       !/[\p{Cc}\p{Cf}\\/:*?"<>|]/u.test(s) &&
-      !s.replace(/\{(date|time|title)\}/g, "").match(/[{}]/) &&
+      !s.replace(/\{(date|time|title|agent)\}/g, "").match(/[{}]/) &&
       !s.startsWith(".") &&
       s.endsWith(".md"),
-    "Use {date}, {time}, {title} and a .md suffix",
+    "Use {date}, {time}, {title}, optional {agent} and a .md suffix",
+  );
+const agentName = z
+  .string()
+  .regex(
+    /^[a-z][a-z0-9_-]{0,31}$/,
+    "Agent must be a short lowercase label, e.g. chatgpt or gemini",
   );
 const schema = z
   .object({
@@ -42,8 +48,18 @@ const schema = z
           .default("UTC"),
         filename: template.default("{date} {time} {title}.md"),
         alternate_filename: template.default("{title}.md"),
+        agent: agentName.optional(),
       })
       .strict()
+      .superRefine((capture, ctx) => {
+        for (const key of ["filename", "alternate_filename"] as const)
+          if (capture[key].includes("{agent}") && !capture.agent)
+            ctx.addIssue({
+              code: "custom",
+              message: `${key} uses {agent}, so capture.agent is required`,
+              path: ["agent"],
+            });
+      })
       .default({
         directory: "Inbox",
         timezone: "UTC",

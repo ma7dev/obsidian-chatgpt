@@ -39,17 +39,21 @@ export function captureFilename(
   ordinal = 1,
   timezone = "UTC",
   template = "{date} {time} {title}.md",
+  agent?: string,
 ): string {
   if (!Number.isSafeInteger(ordinal) || ordinal < 1 || ordinal > 9999)
     throw Error("Capture collision limit exceeded");
+  if (template.includes("{agent}") && !agent)
+    throw Error("Filename template needs capture.agent");
   const [date, time] = captureTimestamp(now, timezone).split(" ");
   const values: Record<string, string> = {
     date,
     time,
     title: captureTitle(title),
+    agent: agent ?? "",
   };
   const filename = template.replace(
-    /\{(date|time|title)\}/g,
+    /\{(date|time|title|agent)\}/g,
     (_, key) => values[key],
   );
   const result =

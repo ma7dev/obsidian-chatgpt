@@ -15,13 +15,13 @@ npx @ma7dev/obsidian-mcp init --vault /path/to/vault --write --inbox Inbox --tim
 ```yaml
 policy:
   version: 1
-  read: ['*']
-  write: ['Inbox/', 'Projects/']
+  read: ["*"]
+  write: ["Inbox/", "Projects/"]
   deny: []
   deny_write_names: [AGENTS.md, CLAUDE.md, _AI_INSTRUCTIONS.md]
   approval_mode: chat
   approve_existing: true
-  auto_create_directories: ['Inbox/']
+  auto_create_directories: ["Inbox/"]
   grant_ttl_hours: 24
   approval_ttl_minutes: 15
 ```
@@ -31,22 +31,42 @@ policy:
 By default, an HTTPS sign-in also needs the `obsidian.write` scope before any write. Some apps only ask for `obsidian.read`, and then every save fails with "This sign-in allows reading only". To make the YAML the only baseline, add this to the policy:
 
 ```yaml
-  write_access: policy
+write_access: policy
 ```
 
 Then an owner sign-in with `obsidian.read` can write, but only inside `policy.write`, and each chat still follows the rules below. Deletes and renames still need your own confirmation. Sign-in checks do not change: the token must come from your issuer, for your account (`OAUTH_OWNER_SUBJECT`) and from an allowed app (`OAUTH_CLIENT_IDS`). Changing this setting resets existing chat grants.
 
-| Action | Rule |
-|---|---|
-| Read/search | Token and hard read policy apply |
-| Create inside automatic-create folders | Immediate within hard write policy |
-| Edit a note created or approved in this chat | Allowed while its note grant is valid |
-| Create/edit under a chat folder grant | Allowed while the folder grant is valid |
-| Other create/edit | Return `approval_required`; leave the file unchanged |
-| Delete or rename | Always needs the owner's own confirmation for that exact operation and revision |
-| Missing chat identity | No chat grants or approval; automatic creation can still proceed |
+| Action                                                                                  | Rule                                                                            |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Read/search                                                                             | Token and hard read policy apply                                                |
+| Create inside automatic-create folders                                                  | Immediate within hard write policy                                              |
+| Edit a note stamped with this connection's `capture.agent` tag in the capture directory | Allowed for that agent without a new chat approval                              |
+| Edit a note created or approved in this chat                                            | Allowed while its note grant is valid                                           |
+| Create/edit under a chat folder grant                                                   | Allowed while the folder grant is valid                                         |
+| Other create/edit                                                                       | Return `approval_required`; leave the file unchanged                            |
+| Delete or rename                                                                        | Always needs the owner's own confirmation for that exact operation and revision |
+| Missing chat identity                                                                   | No chat grants or approval; automatic creation can still proceed                |
 
 An old inbox note does not get edit permission merely because it is in the inbox. Folder grants include descendant folders and allow create/edit only. Successful note writes renew that note's grant; folder grants expire at their recorded deadline. TTLs use server time. The HTTPS server applies policy and settings changes on the next request; restart stdio sessions.
+
+## One inbox, many agents
+
+Give each connection its own short `capture.agent` label (for example `chatgpt`, `gemini` or `cursor`) and put `{agent}` in the filename template:
+
+```yaml
+settings:
+  capture:
+    directory: 00 inbox
+    agent: chatgpt
+    filename: "{date} {time} ({agent}) {title}.md"
+    alternate_filename: "({agent}) {title}.md"
+policy:
+  write: ["00 inbox/"]
+  auto_create_directories: ["00 inbox/"]
+  write_access: policy
+```
+
+New notes look like `00 inbox/2026-12-11 2154 (chatgpt) Title.md`. That connection can create in the inbox and edit notes that carry its tag. It cannot edit another agent's tagged notes, even with a folder grant. Deletes and renames still need your own confirmation.
 
 ## Chat approval
 
@@ -75,10 +95,10 @@ The form is shown by your app. It proves the app asked you, but a modified or ma
 
 To get a phone alert when a delete or rename is waiting, point the server at an [ntfy](https://ntfy.sh) topic:
 
-| Variable | Value |
-| --- | --- |
-| `NTFY_URL` | HTTPS topic URL, for example `https://ntfy.sh/a-long-random-topic-name` |
-| `NTFY_TOKEN_FILE` | Optional file with an ntfy access token, outside the vault |
+| Variable          | Value                                                                   |
+| ----------------- | ----------------------------------------------------------------------- |
+| `NTFY_URL`        | HTTPS topic URL, for example `https://ntfy.sh/a-long-random-topic-name` |
+| `NTFY_TOKEN_FILE` | Optional file with an ntfy access token, outside the vault              |
 
 The alert says only "A delete (or rename) in your vault is waiting for your confirmation." It never names notes, because anyone who knows a public topic name can read it. Tapping it opens the confirmation page, which still needs your sign-in. Without the page, the alert shows the terminal command. You get one alert per operation within the approval time limit, not one per retry. No alert is sent when the app shows the in-app form. Use a long random topic name, or a private ntfy server with a token.
 

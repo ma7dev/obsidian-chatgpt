@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "obsidian-vault",
   "displayName": "Obsidian Vault",
-  "version": "2026.12.11-rev.7",
+  "version": "2026.12.11-rev.8",
   "description": "Search, read and graph your Obsidian vault from a local server that follows your own read and write policy.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
