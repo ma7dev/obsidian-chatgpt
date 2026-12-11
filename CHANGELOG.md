@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026.12.11-rev.9 — HTTP behind a TLS proxy
+
+- OAuth HTTP can run without TLS files when a reverse proxy or tunnel already terminates HTTPS. Set both `TLS_CERT_FILE` and `TLS_KEY_FILE` for direct HTTPS.
+- Fixes a broken npm tarball for rev.8.
+
 ## 2026.12.11-rev.8 — Per-agent inbox tags
 
 - New `capture.agent` setting and `{agent}` filename placeholder. Notes can look like `00 inbox/2026-12-11 2154 (chatgpt) Title.md`.

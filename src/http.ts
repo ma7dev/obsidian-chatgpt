@@ -4,9 +4,10 @@ import { MAX_RPC_BYTES } from "./limits.js";
 import { createHash } from "node:crypto";
 import { constants, readFileSync, realpathSync } from "node:fs";
 import { access } from "node:fs/promises";
+import { createServer as createHttpServer } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
 import { LISTEN_HOSTS, outside } from "./config.js";
-import type { ServerResponse } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { Readable } from "node:stream";
 import type { ReadableStream } from "node:stream/web";
@@ -26,18 +27,27 @@ loadSettings();
 const { VAULT_PATH, TLS_CERT_FILE, TLS_KEY_FILE } = process.env;
 for (const key of ["POLICY_PATH", "VAULT_PATH", "PLUGIN_JOURNAL_PATH"])
   if (!process.env[key]) throw Error(`${key} is required`);
-const oauth = configureOAuth(process.env);
-if (!oauth) throw Error("HTTPS MCP requires a complete OAUTH_* configuration");
-if (!TLS_CERT_FILE || !TLS_KEY_FILE)
-  throw Error("HTTPS MCP requires TLS_CERT_FILE and TLS_KEY_FILE");
+const configured = configureOAuth(process.env);
+if (!configured)
+  throw Error("HTTPS MCP requires a complete OAUTH_* configuration");
+const oauth = configured;
 const vault = realpathSync(VAULT_PATH!);
-outside(vault, TLS_CERT_FILE);
-outside(vault, TLS_KEY_FILE);
-const tls = {
-  cert: readFileSync(TLS_CERT_FILE),
-  key: readFileSync(TLS_KEY_FILE),
-  minVersion: "TLSv1.2" as const,
-};
+const useTls = Boolean(TLS_CERT_FILE && TLS_KEY_FILE);
+if ((TLS_CERT_FILE && !TLS_KEY_FILE) || (!TLS_CERT_FILE && TLS_KEY_FILE))
+  throw Error(
+    "Set both TLS_CERT_FILE and TLS_KEY_FILE, or neither for plain HTTP behind a TLS proxy",
+  );
+const tls = useTls
+  ? {
+      cert: readFileSync(TLS_CERT_FILE!),
+      key: readFileSync(TLS_KEY_FILE!),
+      minVersion: "TLSv1.2" as const,
+    }
+  : undefined;
+if (useTls) {
+  outside(vault, TLS_CERT_FILE!);
+  outside(vault, TLS_KEY_FILE!);
+}
 if (process.env.OAUTH_APPROVAL_CLIENT_SECRET_FILE)
   outside(vault, process.env.OAUTH_APPROVAL_CLIENT_SECRET_FILE);
 const approvalPage = configureApprovalPage({
@@ -63,7 +73,7 @@ const routeName = (url: string | undefined) =>
             url?.startsWith(`${publicPath}/approve/`)
           ? "approve"
           : "other";
-const http = createHttpsServer(tls, async (req, res) => {
+async function handle(req: IncomingMessage, res: ServerResponse) {
   const started = Date.now();
   const entry: Record<string, LogValue> = { route: routeName(req.url) };
   res.once("close", () => {
@@ -77,7 +87,7 @@ const http = createHttpsServer(tls, async (req, res) => {
   });
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader("Strict-Transport-Security", "max-age=31536000");
+  if (useTls) res.setHeader("Strict-Transport-Security", "max-age=31536000");
   if (req.headers.origin !== undefined && req.headers.origin !== origin) {
     res.writeHead(403);
     res.end();
@@ -202,7 +212,10 @@ const http = createHttpsServer(tls, async (req, res) => {
     if (!res.headersSent) res.writeHead(500);
     res.end();
   }
-});
+}
+const http = useTls
+  ? createHttpsServer(tls!, handle)
+  : createHttpServer(handle);
 async function sendResponse(response: Response, res: ServerResponse) {
   const headers = Object.fromEntries(response.headers);
   headers["cache-control"] = "no-store";
@@ -216,8 +229,12 @@ http.requestTimeout = 30000;
 const host = process.env.HOST ?? "127.0.0.1";
 if (!(LISTEN_HOSTS as readonly string[]).includes(host))
   throw Error(`HOST must be one of ${LISTEN_HOSTS.join(", ")}`);
+if (!useTls)
+  console.error(
+    "TLS files are unset; serving plain HTTP. Put a TLS proxy in front for any public URL.",
+  );
 http.listen(Number(process.env.PORT ?? "18741"), host, () =>
   console.error(
-    `Obsidian vault HTTPS listening on ${host}:${(http.address() as AddressInfo).port}`,
+    `Obsidian vault ${useTls ? "HTTPS" : "HTTP"} listening on ${host}:${(http.address() as AddressInfo).port}`,
   ),
 );

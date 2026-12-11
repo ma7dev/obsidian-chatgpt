@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { parse } from "yaml";
 const cli = path.resolve("dist/cli.js");
 
@@ -46,8 +46,34 @@ test("CLI initializes a read-only vault without legacy credentials", async (t) =
     OAUTH_JWKS_URL: "https://issuer.example/jwks",
     OAUTH_OWNER_SUBJECT: "owner",
     OAUTH_CLIENT_IDS: "fixture",
+    TLS_CERT_FILE: path.join(dir, "missing-cert.pem"),
   });
-  const noTls = run("serve");
-  assert.notEqual(noTls.status, 0);
-  assert.match(noTls.stderr, /TLS_CERT_FILE and TLS_KEY_FILE/);
+  const partialTls = run("serve");
+  assert.notEqual(partialTls.status, 0);
+  assert.match(partialTls.stderr, /both TLS_CERT_FILE and TLS_KEY_FILE/);
+  delete env.TLS_CERT_FILE;
+  const raw = await fs.readFile(config, "utf8");
+  await fs.writeFile(config, raw.replace("port: 18741", "port: 19873"));
+  const child = spawn(process.execPath, [cli, "serve", "--config", config], {
+    env,
+    stdio: ["ignore", "ignore", "pipe"],
+  });
+  t.after(() => child.kill("SIGTERM"));
+  const stderr = await new Promise((resolve, reject) => {
+    let text = "";
+    const timer = setTimeout(() => reject(Error("serve did not start")), 5000);
+    child.stderr.on("data", (chunk) => {
+      text += chunk;
+      if (/HTTP listening/.test(text)) {
+        clearTimeout(timer);
+        resolve(text);
+      }
+    });
+    child.on("exit", (code) => {
+      clearTimeout(timer);
+      reject(Error(`serve exited early: ${code}\n${text}`));
+    });
+  });
+  assert.match(stderr, /plain HTTP/);
+  assert.match(stderr, /HTTP listening/);
 });
