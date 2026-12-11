@@ -14,6 +14,12 @@ import { pipeline } from "node:stream/promises";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { createServer } from "./factory.js";
 import { configureOAuth } from "./oauth-resource.js";
+import {
+  identityPrefix,
+  logEvent,
+  safeName,
+  type LogValue,
+} from "./audit-log.js";
 
 loadSettings();
 const { VAULT_PATH, TLS_CERT_FILE, TLS_KEY_FILE } = process.env;
@@ -32,7 +38,26 @@ const tls = {
   minVersion: "TLSv1.2" as const,
 };
 const origin = new URL(oauth.metadata.resource).origin;
+const routeName = (url: string | undefined) =>
+  url === "/mcp"
+    ? "mcp"
+    : url === "/healthz"
+      ? "healthz"
+      : url === oauth.metadataPath
+        ? "metadata"
+        : "other";
 const http = createHttpsServer(tls, async (req, res) => {
+  const started = Date.now();
+  const entry: Record<string, LogValue> = { route: routeName(req.url) };
+  res.once("close", () => {
+    if (entry.route === "healthz" && res.statusCode === 200) return;
+    logEvent("http", {
+      ...entry,
+      http_method: safeName(req.method),
+      status: res.statusCode,
+      ms: Date.now() - started,
+    });
+  });
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Strict-Transport-Security", "max-age=31536000");
@@ -61,6 +86,7 @@ const http = createHttpsServer(tls, async (req, res) => {
   const token = /^Bearer ([^\s]+)$/i.exec(req.headers.authorization ?? "")?.[1];
   const grant = token ? await oauth.verify(token) : undefined;
   if (!grant) {
+    entry.auth = token ? "invalid" : "missing";
     res.writeHead(401, {
       "WWW-Authenticate": oauth.challenge,
       "Content-Type": "application/json",
@@ -70,6 +96,12 @@ const http = createHttpsServer(tls, async (req, res) => {
     );
     return;
   }
+  const actor = createHash("sha256")
+    .update(`oauth:${grant.identity}`)
+    .update(VAULT_PATH!)
+    .digest("hex");
+  entry.actor = identityPrefix(actor);
+  entry.scope = grant.scope;
   if (req.url !== "/mcp") {
     res.writeHead(404);
     res.end();
@@ -111,10 +143,8 @@ const http = createHttpsServer(tls, async (req, res) => {
       res.end("Invalid JSON-RPC request");
       return;
     }
-    const actor = createHash("sha256")
-      .update(`oauth:${grant.identity}`)
-      .update(VAULT_PATH!)
-      .digest("hex");
+    entry.rpc = safeName(body.method);
+    if (body.method === "tools/call") entry.tool = safeName(body.params?.name);
     const modern = createMcpHandler(
       () =>
         createServer(

@@ -8,6 +8,7 @@ import {
 import { vaultStats, auditInboxNames, listNotes } from "./inspection.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { conversationIdentity } from "./identity.js";
+import { identityPrefix, logEvent } from "./audit-log.js";
 import { health } from "./health.js";
 import { packageInfo } from "./version.js";
 import { capture } from "./capture.js";
@@ -189,9 +190,24 @@ export function createServer(
         context.run(
           conversationIdentity(extra.mcpReq._meta) ?? chat,
           async () => {
+            const started = Date.now();
+            const log = (outcome: string) =>
+              logEvent("tool", {
+                tool: name,
+                outcome,
+                actor: identityPrefix(actor),
+                chat: identityPrefix(currentChat()),
+                ms: Date.now() - started,
+              });
             try {
               if (!readOnly) assertWriteAccess();
               const value = await dispatch(name, args);
+              const status = value?.structuredContent?.status ?? value?.status;
+              log(
+                status === "approval_required" || status === "pending_approval"
+                  ? "approval_required"
+                  : "ok",
+              );
               if (value && typeof value === "object" && "_meta" in value)
                 return value as any;
               return {
@@ -203,6 +219,7 @@ export function createServer(
                   : (value as Record<string, unknown>),
               };
             } catch (e) {
+              log("error");
               return {
                 isError: true,
                 content: [

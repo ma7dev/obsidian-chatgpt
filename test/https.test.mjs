@@ -17,11 +17,15 @@ test("HTTPS MCP requires modern framing and an OAuth token for this vault", asyn
     policy,
     'version: 1\nread: ["*"]\nwrite: ["*"]\ndeny: ["protected/"]\ndeny_write_names: ["AGENTS.md"]\n',
   );
-  const { rpc, send, sign, port, resource } = await startMcp(t, dir, {
-    VAULT_PATH: vault,
-    PLUGIN_JOURNAL_PATH: join(dir, "journal"),
-    POLICY_PATH: policy,
-  });
+  const { rpc, send, sign, port, resource, logs, stderr } = await startMcp(
+    t,
+    dir,
+    {
+      VAULT_PATH: vault,
+      PLUGIN_JOURNAL_PATH: join(dir, "journal"),
+      POLICY_PATH: policy,
+    },
+  );
 
   await assert.rejects(fetch(`http://127.0.0.1:${port}/mcp`));
   const health = await send("/healthz", { method: "GET" });
@@ -95,4 +99,40 @@ test("HTTPS MCP requires modern framing and an OAuth token for this vault", asyn
     true,
   );
   assert.equal((await call(rw, "capture_note_tool", note)).isError, undefined);
+
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  const raw = stderr();
+  for (const secret of ["Synthetic note", "Example.md", "protected", "test"])
+    assert.ok(!raw.includes(secret), `log leaked ${secret}`);
+  const entries = logs();
+  assert.ok(!entries.some((e) => e.route === "healthz"));
+  assert.ok(
+    entries.some(
+      (e) => e.event === "http" && e.status === 401 && e.auth === "invalid",
+    ),
+  );
+  assert.ok(
+    entries.some(
+      (e) =>
+        e.event === "http" &&
+        e.tool === "read_note_tool" &&
+        e.scope === "read" &&
+        e.status === 200,
+    ),
+  );
+  const tools = entries.filter((e) => e.event === "tool");
+  assert.deepEqual(
+    tools.map((e) => [e.tool, e.outcome]),
+    [
+      ["read_note_tool", "ok"],
+      ["capture_note_tool", "error"],
+      ["capture_note_tool", "error"],
+      ["capture_note_tool", "ok"],
+    ],
+  );
+  assert.ok(
+    tools.every(
+      (e) => /^[a-f0-9]{12}$/.test(e.actor) && typeof e.ms === "number",
+    ),
+  );
 });

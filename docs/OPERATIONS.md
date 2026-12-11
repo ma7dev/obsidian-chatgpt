@@ -21,6 +21,17 @@ For every `--offline` command, **stop the API, Sync, and other writers first**. 
 
 SQLite and filesystem writes are separate transactions. A crash can leave an uncertain result. Inspect first; reconciliation checks recorded revisions and journal evidence, never blindly repeats a write. Missing capture receipts or ambiguous evidence require manual investigation. Reconciliation does not recreate permission grants. `unexpired` on a grant does not mean it matches the current configuration fingerprint. Legacy server proposal mode is not evaluated by the chat permission explanation command.
 
+## Request log
+
+Each HTTPS request and each tool call writes one JSON line to stderr:
+
+```json
+{"ts":"2026-12-11T15:00:00.000Z","event":"http","route":"mcp","actor":"3f2a9c01b7de","scope":"read-write","rpc":"tools/call","tool":"read_note_tool","http_method":"POST","status":200,"ms":12}
+{"ts":"2026-12-11T15:00:00.000Z","event":"tool","tool":"read_note_tool","outcome":"ok","actor":"3f2a9c01b7de","chat":"91be0c44d2aa","ms":9}
+```
+
+`outcome` is `ok`, `error` or `approval_required`. Failed sign-ins show `status` 401 with `auth` set to `missing` or `invalid`. Successful `/healthz` checks are not logged. Read them with `docker compose logs vault`. Set `AUDIT_LOG=off` to disable the log.
+
 ## Liveness
 
 `GET /healthz` needs no token. It returns `{"status":"ok"}` (200) when the vault directory is readable, or `{"status":"unavailable"}` (503) when it isn't. It never returns counts, paths or versions. The Docker image runs `node dist/healthcheck.js` against it every 30 seconds. The probe reads `HOST` and `PORT` from the container environment, so keep `server.port` at 18741 in Docker or set `PORT` to match.

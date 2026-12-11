@@ -5,6 +5,7 @@
 - `list_notes_tool` returns pages of up to 1,000 paths (200 by default) with a `next_cursor`, and can narrow to one folder.
 - The listing cap is now `limits.max_notes` (default 100,000, was a fixed 10,000), so search, backlinks and stats work on large vaults. The new setting changes the configuration fingerprint, so existing chat grants need approval again once.
 - Add unauthenticated `GET /healthz` and a Docker health check.
+- Log one JSON line per HTTPS request and tool call to stderr, with no note content, paths or error text. `AUDIT_LOG=off` disables it.
 - Accept `scp` scope claims and IPv6 listen hosts.
 
 - Require MCP `2026-07-28` for HTTP and stdio. Retire the legacy Sites gateway and local token commands.

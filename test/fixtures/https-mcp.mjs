@@ -74,8 +74,13 @@ export async function startMcp(
       return exited;
     }
   });
+  let stderr = "";
+  const logs = () =>
+    stderr
+      .split("\n")
+      .filter((line) => line.startsWith("{"))
+      .map((line) => JSON.parse(line));
   const port = await new Promise((resolve, reject) => {
-    let stderr = "";
     child.stderr.on("data", (chunk) => {
       stderr += chunk;
       const match = /HTTPS listening on [\d.]+:(\d+)/.exec(stderr);
@@ -150,5 +155,5 @@ export async function startMcp(
             : params,
       }),
     });
-  return { sign, send, rpc, port, resource };
+  return { sign, send, rpc, port, resource, logs, stderr: () => stderr };
 }
