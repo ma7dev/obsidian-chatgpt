@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2026.12.11-rev.1 — Confirmation options and tunnel paths
 
 - Add `owner_confirmation_form: false` to the policy to stop apps from confirming deletes and renames with an in-app form.
 - Optionally send an ntfy push (`NTFY_URL`, `NTFY_TOKEN_FILE`) when a delete or rename waits for the owner. It never names notes.
