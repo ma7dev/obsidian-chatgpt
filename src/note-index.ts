@@ -11,6 +11,14 @@ import type { Vault } from "./vault.js";
 
 export const SCAN_BYTE_BUDGET = 32 * 1024 * 1024;
 
+/**
+ * Parsed notes from the last scan per vault and policy. An entry is reused
+ * only while the file's size, change times and inode are unchanged; notes
+ * outside the current policy are never looked up.
+ */
+const CACHE = new Map<string, Map<string, CachedNote>>();
+const MAX_CACHED_VAULTS = 4;
+
 export const INDEX_SCOPE =
   "Policy-visible Markdown only. Links to notes outside the read policy count as unresolved. 32 MiB scan budget; oversized notes and lines over 8192 characters are skipped.";
 
@@ -23,6 +31,13 @@ export async function indexNotes(vault: Vault): Promise<NoteIndex> {
   const resolver = memoizeByFolder(createLinkResolver(paths));
   const notes = new Map<string, IndexedNote>();
   const skipped: string[] = [];
+  const key = JSON.stringify([
+    vault.root,
+    vault.policy,
+    vault.settings.limits.note_bytes,
+  ]);
+  const previous = CACHE.get(key) ?? new Map<string, CachedNote>();
+  const current = new Map<string, CachedNote>();
   let bytes = 0,
     isTruncated = false;
   for (const name of paths) {
@@ -31,20 +46,33 @@ export async function indexNotes(vault: Vault): Promise<NoteIndex> {
       break;
     }
     try {
-      const note = await vault.readWhole(name);
-      bytes += Buffer.byteLength(note.content);
       const stat = await lstat(await vault.resolve(name));
-      notes.set(name, {
-        path: name,
-        content: note.content,
-        revision: note.revision,
-        meta: parseMetadata(note.content),
-        mtime: stat.mtimeMs,
-      });
+      const stamp = `${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}:${stat.ino}`;
+      let entry = previous.get(name);
+      if (entry?.stamp !== stamp) {
+        const note = await vault.readWhole(name);
+        entry = {
+          stamp,
+          note: {
+            path: name,
+            content: note.content,
+            revision: note.revision,
+            meta: parseMetadata(note.content),
+            mtime: stat.mtimeMs,
+          },
+        };
+      }
+      bytes += Buffer.byteLength(entry.note.content);
+      current.set(name, entry);
+      notes.set(name, entry.note);
     } catch {
       skipped.push(name);
     }
   }
+  CACHE.delete(key);
+  CACHE.set(key, current);
+  while (CACHE.size > MAX_CACHED_VAULTS)
+    CACHE.delete(CACHE.keys().next().value!);
   return {
     paths,
     notes,
@@ -151,6 +179,11 @@ export interface IndexedNote {
   revision: string;
   meta: CachedMetadata;
   mtime: number;
+}
+
+interface CachedNote {
+  stamp: string;
+  note: IndexedNote;
 }
 
 export interface NoteIndex {

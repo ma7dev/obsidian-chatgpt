@@ -68,3 +68,17 @@ Run `npx @ma7dev/obsidian-mcp config validate --config /path/config.yaml` before
 | `sync_status_file` | Optional external monitor JSON; see [operations](OPERATIONS.md) |
 
 Relative filesystem paths resolve from the configuration directory. Unknown server fields are rejected. Keep TLS keys and OAuth client credentials outside the YAML and vault. [Policy example](../config/policy.example.yaml) enumerates hard read/write scopes, denials, legacy approval flag and chat defaults.
+
+## Search by meaning (optional)
+
+Search by meaning finds notes about the same idea even when they use other words. It is off by default. To turn it on, set these in the server environment and restart:
+
+| Variable | Meaning |
+|---|---|
+| `EMBEDDINGS_URL` | An OpenAI-compatible `/embeddings` address, such as local Ollama at `http://127.0.0.1:11434/v1/embeddings`. Must use HTTPS unless it is on this machine. No user name or password in the URL |
+| `EMBEDDINGS_MODEL` | Model name, such as `nomic-embed-text` |
+| `EMBEDDINGS_API_KEY_FILE` | Optional file holding a key, sent as a `Bearer` token |
+
+When it is on, `find_notes_tool` blends word and meaning results (`mode: hybrid`) by default. You can ask for `mode: keyword` or `mode: semantic`. `find_similar_notes_tool` lists notes close in meaning to one note. If the embeddings server fails, hybrid search returns word results with a `semantic_error` note.
+
+The server stores note vectors in `embeddings.sqlite` in the journal folder. It only embeds notes the read policy allows. It re-embeds a note only when the note changes, and drops notes that are deleted or hidden. A search embeds new or changed notes for up to 10 seconds, then answers; `semantic_index.pending` shows how many are left. To embed a large vault up front, run `obsidian-mcp embeddings build --config /path/config.yaml` with the same `EMBEDDINGS_` variables. Setups without `config.yaml` build the index a little at a time during searches. Changing the model re-embeds every note.

@@ -59,7 +59,7 @@ These tools understand links, tags, headings and Obsidian file types. They read 
 
 | Tool | What it does |
 |---|---|
-| `find_notes_tool` | Ranked search with snippets and the heading of each match. Filter by folder, tag and property. With no query, lists recent notes |
+| `find_notes_tool` | Ranked search with snippets and the heading of each match. Filter by folder, tag and property. With no query, lists recent notes. Can also search by meaning when that is turned on |
 | `read_note_section_tool` | Read one heading section (`Parent#Child` for nested ones) or one `^block` |
 | `resolve_note_tool` | Turn a name, `[[wikilink]]` or alias into a path |
 | `list_tags_tool` | Every tag with counts, or the notes with one tag (nested tags included) |
@@ -67,6 +67,8 @@ These tools understand links, tags, headings and Obsidian file types. They read 
 | `find_link_issues_tool` | Unresolved links, orphans (nothing links in) or dead ends (nothing links out) |
 | `get_note_neighborhood_tool` | Notes within 1–3 link hops, with the links between them |
 | `find_link_path_tool` | Shortest chain of links between two notes |
+| `show_graph_tool` | Interactive graph of the notes around one note. Claude, ChatGPT and other apps with MCP Apps show it as a view you can click; others get the same data as text |
+| `find_similar_notes_tool` | Notes close in meaning to one note (needs [search by meaning](docs/CONFIGURATION.md#search-by-meaning-optional)) |
 | `list_tasks_tool` | Open or done `- [ ]` tasks with line numbers |
 | `get_daily_note_tool` | Path and status of the daily note for a date |
 | `list_templates_tool` | Notes in the templates folder; pass one as `template` to `capture_note_tool` |

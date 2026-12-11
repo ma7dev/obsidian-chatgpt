@@ -30,7 +30,8 @@ import {
 import { tagIndex } from "./tags.js";
 import { TASK_STATUSES, listTasks } from "./tasks.js";
 import { readSection } from "./sections.js";
-import { findNotes } from "./ranked-search.js";
+import { SEARCH_MODES, findNotes, similarNotes } from "./ranked-search.js";
+import { embeddingsConfig, semanticIndex } from "./semantic.js";
 import {
   dailyNote,
   listTemplates,
@@ -39,6 +40,11 @@ import {
 } from "./lookup.js";
 import { MARKDOWN_GUIDE, checkFormat, formatWarnings } from "./format-check.js";
 import { queryBase, readCanvas } from "./obsidian-files.js";
+import {
+  GRAPH_VIEW_HTML,
+  GRAPH_VIEW_MIME,
+  GRAPH_VIEW_URI,
+} from "./graph-view.js";
 import { obsidianUrl } from "./note-index.js";
 import { ownerNotifier } from "./notify.js";
 import {
@@ -83,6 +89,8 @@ export function createServer(
     loadPolicy(process.env.POLICY_PATH, root),
   );
   const notifyOwner = ownerNotifier(process.env);
+  const embeddings = embeddingsConfig(process.env);
+  const semantic = embeddings ? semanticIndex(journal, embeddings) : undefined;
   const context = new AsyncLocalStorage<string | undefined>();
   const currentChat = () => context.getStore() ?? chat;
   const changes = new Changes(vault, actor);
@@ -322,6 +330,7 @@ export function createServer(
     schema: z.ZodRawShape,
     gate: Gate,
     fn: (args: any) => Promise<unknown>,
+    meta?: Record<string, unknown>,
   ) {
     const readOnly = gate === "read";
     registry.set(name, { fn, gate });
@@ -330,6 +339,7 @@ export function createServer(
       {
         description,
         inputSchema: z.object(schema),
+        ...(meta ? { _meta: meta } : {}),
         annotations: {
           readOnlyHint: readOnly,
           destructiveHint: !["read", "plan", "create"].includes(gate),
@@ -488,6 +498,38 @@ export function createServer(
     "read",
     (a) => neighborhood(vault, a.path, a.depth, a.direction, a.limit),
   );
+  server.registerResource(
+    "graph_view",
+    GRAPH_VIEW_URI,
+    {
+      title: "Note graph",
+      description: "Interactive view of linked notes for show_graph_tool",
+      mimeType: GRAPH_VIEW_MIME,
+    },
+    async () => ({
+      contents: [
+        {
+          uri: GRAPH_VIEW_URI,
+          mimeType: GRAPH_VIEW_MIME,
+          text: GRAPH_VIEW_HTML,
+          _meta: { ui: { prefersBorder: true } },
+        },
+      ],
+    }),
+  );
+  tool(
+    "show_graph_tool",
+    "Show an interactive graph of the notes around one note, in apps that support MCP Apps (others get the same data as get_note_neighborhood_tool). Use when the user wants to see or explore connections.",
+    {
+      path: notePath,
+      depth: z.number().int().min(1).max(3).default(2),
+      direction: z.enum(DIRECTIONS).default("both"),
+      limit: z.number().int().min(1).max(200).default(80),
+    },
+    "read",
+    (a) => neighborhood(vault, a.path, a.depth, a.direction, a.limit),
+    { ui: { resourceUri: GRAPH_VIEW_URI } },
+  );
   tool(
     "find_link_path_tool",
     "Shortest chain of links between two notes, following links in either direction. Explains how two ideas connect.",
@@ -511,8 +553,9 @@ export function createServer(
   );
   tool(
     "find_notes_tool",
-    "Ranked search by relevance (BM25 with title and alias boosts) with snippets and the heading each match is under. Filter by directory, tag and exact property values. Without query, lists matching notes by most recent change.",
+    "Ranked search with snippets and the heading each match is under. mode keyword uses words (BM25 with title and alias boosts); semantic finds notes by meaning; hybrid (default when search by meaning is on) blends both. Filter by directory, tag and exact property values. Without query, lists matching notes by most recent change.",
     {
+      mode: z.enum(SEARCH_MODES).optional(),
       query: z.string().max(1024).optional(),
       directory: z.string().optional(),
       tag: z.string().min(1).max(200).optional(),
@@ -523,7 +566,14 @@ export function createServer(
       limit: z.number().int().min(1).max(50).default(20),
     },
     "read",
-    (a) => findNotes(vault, a),
+    (a) => findNotes(vault, a, semantic),
+  );
+  tool(
+    "find_similar_notes_tool",
+    "Notes closest in meaning to one note, for related reading or missing links. Needs search by meaning to be on.",
+    { path: notePath, limit: z.number().int().min(1).max(50).default(10) },
+    "read",
+    (a) => similarNotes(vault, a.path, a.limit, semantic),
   );
   tool(
     "resolve_note_tool",

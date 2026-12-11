@@ -9,19 +9,31 @@ import {
   tagMatches,
   type IndexedNote,
 } from "./note-index.js";
+import type { SemanticIndex } from "./semantic.js";
 import type { Vault } from "./vault.js";
 
 const K1 = 1.2;
 const B = 0.75;
 const TITLE_WEIGHT = 3;
+const RRF_K = 60;
+const SEMANTIC_REFRESH_MS = 10_000;
 
 /**
  * Relevance-ranked search: BM25 over note text plus boosts for title, alias
  * and exact-phrase matches. Without a query, filters alone list notes by
  * most recent change.
  */
-export async function findNotes(vault: Vault, input: FindInput) {
+export async function findNotes(
+  vault: Vault,
+  input: FindInput,
+  semantic?: SemanticIndex,
+) {
   const { query = "", directory, tag, properties = {}, limit = 20 } = input;
+  const mode = input.mode ?? (semantic ? "hybrid" : "keyword");
+  if (mode !== "keyword" && !semantic)
+    throw Error(
+      "Search by meaning is off. The owner can turn it on with EMBEDDINGS_URL and EMBEDDINGS_MODEL; use mode keyword meanwhile",
+    );
   if (Buffer.byteLength(query) > 1024)
     throw Error("Search query must be at most 1024 UTF-8 bytes");
   const index = await indexNotes(vault);
@@ -34,6 +46,7 @@ export async function findNotes(vault: Vault, input: FindInput) {
   const terms = [...new Set(tokenize(query))];
   const base = {
     query,
+    mode,
     complete: index.complete,
     skipped: index.skipped.length,
     scope: INDEX_SCOPE,
@@ -87,13 +100,107 @@ export async function findNotes(vault: Vault, input: FindInput) {
     .sort(
       (a, b) => b.score - a.score || a.note.path.localeCompare(b.note.path),
     );
-  return {
+  const keywordOnly = (extra = {}) => ({
     ...base,
     total: scored.length,
     results: scored.slice(0, limit).map(({ note, score }) => ({
       ...result(vault, note, terms, phrase),
       score: Math.round(score * 1000) / 1000,
     })),
+    ...extra,
+  });
+  if (mode === "keyword") return keywordOnly();
+  let status, meaning;
+  try {
+    status = await semantic!.refresh(index, Date.now() + SEMANTIC_REFRESH_MS);
+    meaning = (
+      await semantic!.search(
+        index,
+        query,
+        new Set(candidates.map((c) => c.path)),
+      )
+    ).slice(0, 100);
+  } catch (e) {
+    if (mode === "semantic") throw e;
+    return keywordOnly({
+      mode: "keyword",
+      semantic_error: `Search by meaning failed, so these are keyword results: ${(e as Error).message}`,
+    });
+  }
+  const fused = new Map<
+    string,
+    { score: number; start?: number; by: string[] }
+  >();
+  const add = (name: string, rank: number, by: string, start?: number) => {
+    const entry = fused.get(name) ?? { score: 0, by: [] };
+    entry.score += 1 / (RRF_K + rank + 1);
+    entry.by.push(by);
+    if (start !== undefined) entry.start = start;
+    fused.set(name, entry);
+  };
+  if (mode === "hybrid")
+    scored.slice(0, 100).forEach((s, i) => add(s.note.path, i, "keyword"));
+  meaning.forEach((m, i) => add(m.path, i, "meaning", m.start));
+  const ranked = [...fused].sort(
+    (a, b) => b[1].score - a[1].score || a[0].localeCompare(b[0]),
+  );
+  return {
+    ...base,
+    total: ranked.length,
+    results: ranked.slice(0, limit).map(([name, hit]) => {
+      const note = index.notes.get(name)!;
+      const keyword = hit.by.includes("keyword");
+      return {
+        ...result(
+          vault,
+          note,
+          keyword ? terms : [],
+          keyword ? phrase : "",
+          hit.start,
+        ),
+        score: Math.round(hit.score * 10000) / 10000,
+        matched_by: hit.by,
+      };
+    }),
+    semantic_index: status,
+  };
+}
+
+/** Notes closest in meaning to one note. Needs search by meaning to be on. */
+export async function similarNotes(
+  vault: Vault,
+  name: string,
+  limit: number,
+  semantic?: SemanticIndex,
+) {
+  if (!semantic)
+    throw Error(
+      "Search by meaning is off. The owner can turn it on with EMBEDDINGS_URL and EMBEDDINGS_MODEL",
+    );
+  await vault.resolve(name);
+  const index = await indexNotes(vault);
+  if (!index.notes.has(name)) throw Error("Note not found");
+  const status = await semantic.refresh(
+    index,
+    Date.now() + SEMANTIC_REFRESH_MS,
+  );
+  const hits = semantic.similar(index, name);
+  if (!hits)
+    return {
+      path: name,
+      results: [],
+      semantic_index: status,
+      hint: "This note is not indexed yet; try again shortly",
+    };
+  return {
+    path: name,
+    results: hits.slice(0, limit).map((hit) => ({
+      ...result(vault, index.notes.get(hit.path)!, [], "", hit.start),
+      similarity: Math.round(hit.score * 1000) / 1000,
+    })),
+    semantic_index: status,
+    complete: index.complete,
+    scope: INDEX_SCOPE,
   };
 }
 
@@ -102,8 +209,9 @@ function result(
   note: IndexedNote,
   terms: string[] = [],
   phrase = "",
+  fallback?: number,
 ) {
-  const { snippet, heading } = excerpt(note, terms, phrase);
+  const { snippet, heading } = excerpt(note, terms, phrase, fallback);
   return {
     path: note.path,
     title: title(note),
@@ -116,7 +224,12 @@ function result(
 }
 
 /** About 240 characters around the first match, with the heading path above it. */
-function excerpt(note: IndexedNote, terms: string[], phrase: string) {
+function excerpt(
+  note: IndexedNote,
+  terms: string[],
+  phrase: string,
+  fallback?: number,
+) {
   const text = note.content;
   const lower = text.toLowerCase();
   const start = note.meta.frontmatterPosition?.end.offset ?? 0;
@@ -128,6 +241,7 @@ function excerpt(note: IndexedNote, terms: string[], phrase: string) {
     );
     if (match) at = start + match.index;
   }
+  if (at === -1 && fallback !== undefined) at = Math.max(start, fallback);
   if (at === -1) return { snippet: "", heading: "" };
   const from = Math.max(start, at - 80);
   const snippet = text
@@ -186,7 +300,10 @@ function escape(s: string) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+export const SEARCH_MODES = ["keyword", "semantic", "hybrid"] as const;
+
 interface FindInput {
+  mode?: (typeof SEARCH_MODES)[number];
   query?: string;
   directory?: string;
   tag?: string;

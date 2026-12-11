@@ -19,6 +19,7 @@ const help = `Obsidian MCP — Node.js 24+
   obsidian-mcp operations reconcile --id OPERATION_ID --outcome applied|not-applied --offline
   obsidian-mcp trash list | restore --id RECOVERY_ID --offline
   obsidian-mcp locks clear --name write.lock|capture.lock --offline
+  obsidian-mcp embeddings build   (needs EMBEDDINGS_URL and EMBEDDINGS_MODEL)
 All commands accept --config. Defaults to ~/.config/obsidian-mcp/config.yaml.
 Init creates one YAML file. Default access is read-only.
 HTTPS requires an OAuth issuer and TLS certificate. Stdio uses local process access.
@@ -70,6 +71,7 @@ async function main() {
       "trash list",
       "trash restore",
       "locks clear",
+      "embeddings build",
     ].includes(command)
   )
     throw Error("Unknown command. Use --help.");

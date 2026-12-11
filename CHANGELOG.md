@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026.12.11-rev.4 — Graph view, search by meaning and faster scans
+
+- `show_graph_tool` shows the notes around one note as an interactive graph in apps that support MCP Apps (Claude, ChatGPT, VS Code). Click a note to open it in Obsidian or load its links. Other apps get the same data as text.
+- Optional search by meaning through any OpenAI-compatible embeddings server, such as local Ollama (`EMBEDDINGS_URL`, `EMBEDDINGS_MODEL`). `find_notes_tool` gains `mode` (keyword, semantic or hybrid), and `find_similar_notes_tool` is new. It is off unless you set it up. When on, note text the policy allows goes to that server.
+- `obsidian-mcp embeddings build` embeds the whole vault up front.
+- The note scan is cached between calls and only rereads notes that changed. The cache is kept apart per vault and policy.
+
 ## 2026.12.11-rev.3 — Graph, tags, ranked search and Obsidian file types
 
 - Graph: outgoing links, unresolved links, orphans, dead ends, local neighborhoods and the shortest link path between two notes.

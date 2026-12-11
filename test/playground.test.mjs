@@ -71,7 +71,7 @@ test("real MCP stdio: discovery, create, append, patch, search and denied tools"
   const legacy = new Client({ name: "legacy-test", version: "1" });
   try {
     await legacy.connect(transport());
-    assert.equal((await legacy.listTools()).tools.length, 36);
+    assert.equal((await legacy.listTools()).tools.length, 38);
   } finally {
     await legacy.close();
   }
@@ -82,7 +82,7 @@ test("real MCP stdio: discovery, create, append, patch, search and denied tools"
     assert.equal(r.isError, undefined, JSON.stringify(r));
     return JSON.parse(r.content[0].text);
   };
-  assert.equal((await client.listTools()).tools.length, 36);
+  assert.equal((await client.listTools()).tools.length, 38);
   const first = data(
     await call("capture_note_tool", {
       title: "Test",
@@ -141,7 +141,7 @@ test("HTTPS accepts bounded stateless requests", async (t) => {
   const token = await sign();
   const call = async (method, params) =>
     (await rpc(token, method, params)).json().result;
-  assert.equal((await call("tools/list", {})).tools.length, 36);
+  assert.equal((await call("tools/list", {})).tools.length, 38);
   const created = await call("tools/call", {
     name: "capture_note_tool",
     arguments: {

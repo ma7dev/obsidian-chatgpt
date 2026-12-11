@@ -10,6 +10,8 @@ import type { Settings } from "./settings.js";
 import { Permissions, type Operation } from "./permissions.js";
 import { Vault } from "./vault.js";
 import { health } from "./health.js";
+import { indexNotes } from "./note-index.js";
+import { embeddingsConfig, semanticIndex } from "./semantic.js";
 import {
   describeOwnerOperation,
   findPendingOwnerOperation,
@@ -40,6 +42,12 @@ export async function operator(
         : [],
     };
   if (command === "health") return health(c.vault, journal, c.syncStatus);
+  if (command === "embeddings build") {
+    const config = embeddingsConfig(process.env);
+    if (!config)
+      throw Error("Set EMBEDDINGS_URL and EMBEDDINGS_MODEL to build the index");
+    return semanticIndex(journal, config).refresh(await indexNotes(vault));
+  }
   if (command === "locks clear") {
     if (!args.offline)
       throw Error("Stop the API and Sync first, then pass --offline");
