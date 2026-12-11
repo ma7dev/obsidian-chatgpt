@@ -312,10 +312,11 @@ export function createServer(
       acceptedContent(responses, key, OWNER_CONFIRMATION)?.confirm === true
     );
   }
+  const isReadOnly = readOnlyAccess && vault.policy.write_access !== "policy";
   const assertWriteAccess = () => {
-    if (readOnlyAccess)
+    if (isReadOnly)
       throw Error(
-        "This access token allows reading only. Writes require write access and remain subject to the vault policy.",
+        "This sign-in allows reading only. Sign in again with the obsidian.write scope, or the owner can set write_access: policy so the vault policy and chat approvals decide writes.",
       );
   };
   async function templateFor(name: string, title: string, content: string) {

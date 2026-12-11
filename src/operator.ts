@@ -130,7 +130,10 @@ export async function operator(
     } catch {
       return { allowed: false, reason: "hard_policy_or_invalid_path" };
     }
-    if ((args["token-scope"] ?? "read") === "read")
+    if (
+      (args["token-scope"] ?? "read") === "read" &&
+      c.policy.write_access !== "policy"
+    )
       return { allowed: false, reason: "read_only_token" };
     if (c.policy.approval_mode !== "chat")
       return {

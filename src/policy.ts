@@ -27,6 +27,7 @@ export const policySchema = z
     missing_chat_approval: z.enum(["deny", "operation"]).default("deny"),
     approval_mode: z.enum(["server", "chat"]).default("server"),
     owner_confirmation_form: z.boolean().optional(),
+    write_access: z.enum(["token", "policy"]).default("token"),
   })
   .strict();
 export type Policy = z.input<typeof policySchema>;

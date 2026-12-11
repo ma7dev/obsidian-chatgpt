@@ -65,6 +65,7 @@ export function resolveFeatures(
       threads:
         s.threads ?? Math.min(8, Math.max(1, Math.floor(os.cpus().length / 2))),
       idleStopMs: (s.idle_stop_minutes ?? 10) * 60_000,
+      copyIndexFrom: s.copy_index_from,
     },
   };
 }
@@ -89,4 +90,5 @@ export interface SemanticFeature {
   indexBudgetMs: number;
   threads: number;
   idleStopMs: number;
+  copyIndexFrom?: string;
 }

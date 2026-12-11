@@ -5,6 +5,9 @@
 - New Antigravity plugin in `antigravity/`. It runs this exact version through `npx` and reads `~/.config/obsidian-mcp/config.yaml`. Install it with `agy plugin install ./antigravity`.
 - In the Antigravity App, the vault graph opens in the side panel and as a full page from **Plugins**.
 - `show_graph_tool` no longer needs `path`. Without one, it starts from the note with the most backlinks.
+- New policy setting `write_access: policy`. It lets the YAML write list and chat approvals decide writes, even when an app's sign-in only has `obsidian.read`. The default `token` keeps the old rule.
+- New `features.semantic.copy_index_from` setting. A new index copies vectors from another index once, only for notes this policy can see and that haven't changed, so a second app doesn't embed the whole vault again.
+- The graph view has a search box. Type a note name and pick a match to redraw the graph around it.
 - The stdio server now stops when its input closes, even while it is embedding notes in the background. Before, a server started through `npx` could keep running after the app quit.
 
 ## 2026.12.11-rev.6 — Lighter word search

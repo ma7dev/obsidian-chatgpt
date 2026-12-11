@@ -10,14 +10,14 @@ settings:
   capture:
     directory: Inbox
     timezone: UTC
-    filename: '{date} {time} {title}.md'
-    alternate_filename: '{title}.md'
+    filename: "{date} {time} {title}.md"
+    alternate_filename: "{title}.md"
   limits:
     note_bytes: 1048576
     read_page_bytes: 16384
 policy:
   version: 1
-  read: ['*']
+  read: ["*"]
   write: []
   deny: []
   deny_write_names: [AGENTS.md, CLAUDE.md, _AI_INSTRUCTIONS.md]
@@ -27,3 +27,5 @@ policy:
   auto_create_directories: []
   grant_ttl_hours: 24
   approval_ttl_minutes: 15
+  # token: HTTPS writes also need the obsidian.write scope. policy: this file decides.
+  write_access: token

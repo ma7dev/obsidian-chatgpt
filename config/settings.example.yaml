@@ -4,8 +4,8 @@ capture:
   directory: Inbox
   timezone: UTC
   # Supported placeholders: {date} = YYYY-MM-DD, {time} = HHmm, {title}.
-  filename: '{date} {time} {title}.md'
-  alternate_filename: '{title}.md'
+  filename: "{date} {time} {title}.md"
+  alternate_filename: "{title}.md"
 limits:
   note_bytes: 1048576
   read_page_bytes: 16384
@@ -23,3 +23,4 @@ limits:
 #     build: background     # background, on_search or manual
 #     threads: 2
 #     idle_stop_minutes: 10
+#     copy_index_from: /path/to/other/journal/embeddings.sqlite

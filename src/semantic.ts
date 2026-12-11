@@ -88,7 +88,7 @@ export function semanticFor(
       endpoint: (waitMs) => engine.endpoint(waitMs),
     };
   }
-  const index = semanticIndex(journal, config);
+  const index = semanticIndex(journal, config, feature.copyIndexFrom);
   INDEXES.set(key, index);
   return index;
 }
@@ -112,10 +112,16 @@ function privateHost(hostname: string) {
   return !host.includes(".");
 }
 
-export function semanticIndex(journal: string, config: EmbeddingsConfig) {
+export function semanticIndex(
+  journal: string,
+  config: EmbeddingsConfig,
+  copyFrom?: string,
+) {
   mkdirSync(journal, { recursive: true, mode: 0o700 });
+  const file = path.join(journal, "embeddings.sqlite");
+  let isCopyDone = !copyFrom || path.resolve(copyFrom) === file;
   const open = () => {
-    const db = new DatabaseSync(path.join(journal, "embeddings.sqlite"));
+    const db = new DatabaseSync(file);
     db.exec("PRAGMA journal_mode=WAL; PRAGMA busy_timeout=10000;");
     db.exec(`CREATE TABLE IF NOT EXISTS chunks(
       path TEXT NOT NULL, ord INTEGER NOT NULL, revision TEXT NOT NULL,
@@ -145,10 +151,58 @@ export function semanticIndex(journal: string, config: EmbeddingsConfig) {
       .map((d: any) => normalize(d.embedding));
   };
 
+  /**
+   * Once per process, fills an empty index from another one made with the same
+   * model. Only vectors of notes this policy can see, at their current revision, are copied.
+   */
+  function copyOnce(db: DatabaseSync, index: NoteIndex) {
+    if (isCopyDone) return;
+    isCopyDone = true;
+    if (db.prepare("SELECT 1 FROM chunks LIMIT 1").get()) return;
+    let source: DatabaseSync;
+    try {
+      source = new DatabaseSync(copyFrom!, { readOnly: true });
+    } catch {
+      logEvent("embeddings_copy", { outcome: "missing" });
+      return;
+    }
+    const insert = db.prepare(
+      "INSERT OR IGNORE INTO chunks(path, ord, revision, model, start, vector) VALUES (?, ?, ?, ?, ?, ?)",
+    );
+    let copied = 0;
+    db.exec("BEGIN");
+    try {
+      for (const row of source
+        .prepare(
+          "SELECT path, ord, revision, start, vector FROM chunks WHERE model = ?",
+        )
+        .iterate(config.model) as Iterable<any>) {
+        if (index.notes.get(row.path)?.revision !== row.revision) continue;
+        insert.run(
+          row.path,
+          row.ord,
+          row.revision,
+          config.model,
+          row.start,
+          row.vector,
+        );
+        copied++;
+      }
+      db.exec("COMMIT");
+      logEvent("embeddings_copy", { outcome: "ok", chunks: copied });
+    } catch {
+      db.exec("ROLLBACK");
+      logEvent("embeddings_copy", { outcome: "error" });
+    } finally {
+      source.close();
+    }
+  }
+
   /** Embeds notes whose revision changed, until the deadline; drops notes no longer visible. */
   async function refresh(index: NoteIndex, deadline = Infinity) {
     const db = open();
     try {
+      copyOnce(db, index);
       const stored = new Map<string, string>();
       for (const row of db
         .prepare("SELECT path, revision, model FROM chunks WHERE ord = 0")
@@ -206,6 +260,7 @@ export function semanticIndex(journal: string, config: EmbeddingsConfig) {
   function vectors(index: NoteIndex, only?: Set<string>) {
     const db = open();
     try {
+      copyOnce(db, index);
       const out = new Map<string, { start: number; vector: Float32Array }[]>();
       for (const row of db
         .prepare(

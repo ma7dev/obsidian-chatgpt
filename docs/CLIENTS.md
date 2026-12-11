@@ -5,9 +5,9 @@ linking. Local stdio also accepts the older `2025-11-25` handshake. Client
 support can vary by product, surface and version. Verify ChatGPT, Gemini and
 Cursor individually before a production cutover.
 
-| Client | Transport | Owner confirmation form | Last checked |
-| --- | --- | --- | --- |
-| Cursor desktop | stdio, `2025-11-25` | Yes. Delete and rename confirmed in the app | 2026-12-11 |
+| Client         | Transport           | Owner confirmation form                     | Last checked |
+| -------------- | ------------------- | ------------------------------------------- | ------------ |
+| Cursor desktop | stdio, `2025-11-25` | Yes. Delete and rename confirmed in the app | 2026-12-11   |
 
 Cursor stops waiting for a tool after about two minutes. The server stops
 waiting for the form after 100 seconds and returns the terminal command
@@ -23,7 +23,15 @@ Initialize once, then use this process in a client's `mcpServers` configuration:
   "mcpServers": {
     "obsidian": {
       "command": "npx",
-      "args": ["--yes", "@ma7dev/obsidian-mcp", "serve", "--transport", "stdio", "--config", "/absolute/path/config.yaml"]
+      "args": [
+        "--yes",
+        "@ma7dev/obsidian-mcp",
+        "serve",
+        "--transport",
+        "stdio",
+        "--config",
+        "/absolute/path/config.yaml"
+      ]
     }
   }
 }
@@ -41,11 +49,11 @@ URL-and-token gateway is retired from this checkout.
 
 A connection is not a conversation. No process ID, HTTP connection, or client name is promoted into a chat identity.
 
-| Host capability | Behavior |
-|---|---|
+| Host capability                    | Behavior                                                                                                                   |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | Reliable per-conversation metadata | Send `_meta["dev.ma7.mcp/conversation"]` on every tool call; namespace by authenticated user. Chat grants remain isolated. |
-| No conversation metadata | Reads and configured automatic captures work. Other operations fail closed by default. |
-| Explicit per-operation fallback | Set `policy.missing_chat_approval: operation` to permit exact-operation approval with no reusable grants. |
+| No conversation metadata           | Reads and configured automatic captures work. Other operations fail closed by default.                                     |
+| Explicit per-operation fallback    | Set `policy.missing_chat_approval: operation` to permit exact-operation approval with no reusable grants.                  |
 
 The fallback is opt-in. Each edit requires a new explicit user approval for its exact arguments and revision. Folder grants remain unavailable without conversation identity. Edit approval is still reported by the trusted client/model, not a signed human-consent receipt. Deletes and renames always need the owner's own confirmation, through an MCP form, the confirmation page or the terminal; see [owner confirmation](APPROVALS.md#owner-confirmation-for-deletes-and-renames). Grant read-only OAuth scope by default. A rejected, expired, or uncertain operation is not silently retried.
 

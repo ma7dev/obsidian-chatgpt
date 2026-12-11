@@ -2,21 +2,21 @@
 
 Use the CLI on the machine that owns the vault. Add `--config /path/config.yaml` to every command when using a non-default instance. Operator commands require local filesystem access; they are not exposed to the model.
 
-| Command after `npx @ma7dev/obsidian-mcp` | Purpose |
-|---|---|
-| `config validate` | Validate YAML and warn about automatic-create folders outside write scope |
-| `health` | Report vault availability, unresolved operations and optional Sync evidence |
-| `permissions list` | List up to 1,000 grants with hashed actor/chat identities |
-| `permissions explain --path Inbox/Test.md --action edit --token-scope read-write --actor HASH --chat HASH` | Explain chat policy; does not verify a revision or execute a write |
-| `permissions revoke --id ID` | Revoke the listed grant and record an audit event |
-| `operations list` | List up to 1,000 operations without note bodies |
-| `operations inspect --id ID` | Inspect the intended content, receipt and audit events; output is private |
-| `operations approve --id ID [--reject]` | Confirm (or reject) one pending delete or rename as the owner; the assistant then repeats the same call. Safe while the API runs |
-| `operations reconcile --id ID --outcome applied --offline` | Verify disk evidence before recording a completed operation |
-| `operations reconcile --id ID --outcome not-applied --offline` | Verify unchanged content before cancelling an operation |
-| `trash list` | List recovery copies |
-| `trash restore --id ID --offline` | Verify checksum and restore through hard policy without overwriting |
-| `locks clear --name write.lock --offline` | Remove a stale write lock after stopping writers |
+| Command after `npx @ma7dev/obsidian-mcp`                                                                   | Purpose                                                                                                                          |
+| ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `config validate`                                                                                          | Validate YAML and warn about automatic-create folders outside write scope                                                        |
+| `health`                                                                                                   | Report vault availability, unresolved operations and optional Sync evidence                                                      |
+| `permissions list`                                                                                         | List up to 1,000 grants with hashed actor/chat identities                                                                        |
+| `permissions explain --path Inbox/Test.md --action edit --token-scope read-write --actor HASH --chat HASH` | Explain chat policy; does not verify a revision or execute a write                                                               |
+| `permissions revoke --id ID`                                                                               | Revoke the listed grant and record an audit event                                                                                |
+| `operations list`                                                                                          | List up to 1,000 operations without note bodies                                                                                  |
+| `operations inspect --id ID`                                                                               | Inspect the intended content, receipt and audit events; output is private                                                        |
+| `operations approve --id ID [--reject]`                                                                    | Confirm (or reject) one pending delete or rename as the owner; the assistant then repeats the same call. Safe while the API runs |
+| `operations reconcile --id ID --outcome applied --offline`                                                 | Verify disk evidence before recording a completed operation                                                                      |
+| `operations reconcile --id ID --outcome not-applied --offline`                                             | Verify unchanged content before cancelling an operation                                                                          |
+| `trash list`                                                                                               | List recovery copies                                                                                                             |
+| `trash restore --id ID --offline`                                                                          | Verify checksum and restore through hard policy without overwriting                                                              |
+| `locks clear --name write.lock --offline`                                                                  | Remove a stale write lock after stopping writers                                                                                 |
 
 For every `--offline` command, **stop the API, Sync, and other writers first**. The flag is your assertion that writers are stopped, not an automatic process detector. `capture.lock` is also accepted by `locks clear`. Never clear a lock just because a request is slow.
 
@@ -42,7 +42,12 @@ Each HTTPS request and each tool call writes one JSON line to stderr:
 `get_health_tool` is read-only and does not return notes or secrets. A healthy API does not prove delivery to another device. Configure optional `server.sync_status_file` outside the vault, written by your own trusted monitor:
 
 ```json
-{"observed_at":"2026-12-08T12:00:00Z","process_running":true,"last_activity_at":null,"last_success_at":null}
+{
+  "observed_at": "2026-12-08T12:00:00Z",
+  "process_running": true,
+  "last_activity_at": null,
+  "last_success_at": null
+}
 ```
 
 Write the file atomically. Observations older than five minutes are stale. A running process or recent log line is not a successful synchronization; leave success null unless verified. Device delivery always remains unverified by this tool. Direct HTTP deployments use `SYNC_STATUS_PATH`.

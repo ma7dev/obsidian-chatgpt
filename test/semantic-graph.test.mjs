@@ -3,13 +3,14 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs/promises";
 import http from "node:http";
 import os from "node:os";
+import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { createServer } from "../dist/factory.js";
 import { Vault } from "../dist/vault.js";
 import { indexNotes } from "../dist/note-index.js";
-import { embeddingsConfig } from "../dist/semantic.js";
+import { embeddingsConfig, semanticIndex } from "../dist/semantic.js";
 import { resolveFeatures } from "../dist/features.js";
 import { managedEngine } from "../dist/llama-engine.js";
 import { parseSettings, permissionSettings } from "../dist/settings.js";
@@ -275,6 +276,51 @@ test("search by meaning stays off unless configured, and checks its endpoint", a
   );
 });
 
+test("a new index copies visible, unchanged vectors from another index once", async (t) => {
+  const fake = await fakeEmbeddings(t);
+  const { dir, root } = await setup(t);
+  const config = {
+    model: "fake-1",
+    endpoint: async () => ({ url: fake.url }),
+  };
+  const everything = new Vault(root, path.join(dir, "cursor"), {
+    ...policy,
+    deny: [],
+  });
+  const cursor = semanticIndex(path.join(dir, "cursor"), config);
+  await cursor.refresh(await indexNotes(everything));
+  await fs.appendFile(path.join(root, "Kitchen.md"), "Now with lemon.\n");
+  fake.seen.length = 0;
+
+  const journal = path.join(dir, "antigravity");
+  const narrow = new Vault(root, journal, policy);
+  const copied = semanticIndex(
+    journal,
+    config,
+    path.join(dir, "cursor", "embeddings.sqlite"),
+  );
+  const status = await copied.refresh(await indexNotes(narrow));
+  assert.deepEqual(status, { model: "fake-1", indexed: 3, pending: 0 });
+  const embedded = fake.seen.flatMap((s) => s.input).join("\n");
+  assert.match(embedded, /lemon/);
+  assert.doesNotMatch(embedded, /Cars|Garden/);
+  const db = new DatabaseSync(path.join(journal, "embeddings.sqlite"));
+  const paths = db
+    .prepare("SELECT DISTINCT path FROM chunks ORDER BY path")
+    .all()
+    .map((r) => r.path);
+  db.close();
+  assert.deepEqual(paths, ["Cars.md", "Garden.md", "Kitchen.md"]);
+
+  const missing = semanticIndex(
+    path.join(dir, "fresh"),
+    config,
+    path.join(dir, "nowhere.sqlite"),
+  );
+  const fresh = new Vault(root, path.join(dir, "fresh"), policy);
+  assert.equal((await missing.refresh(await indexNotes(fresh))).indexed, 3);
+});
+
 test("graph view is an MCP App resource and its tool returns only visible notes", async (t) => {
   const { client, call } = await setup(t);
   const { tools } = await client.listTools();
@@ -295,6 +341,8 @@ test("graph view is an MCP App resource and its tool returns only visible notes"
     /<script[^>]+src=|https?:\/\/(?!www\.w3\.org)/,
   );
   assert.doesNotMatch(page.text, /innerHTML/);
+  assert.match(page.text, /id="q" type="search"/);
+  assert.match(page.text, /resolve_note_tool/);
 
   const graph = await call("show_graph_tool", { path: "Cars.md" });
   const names = graph.nodes.map((n) => n.path).sort();

@@ -2,7 +2,7 @@
 # '*' = all, 'folder/' = descendants, 'Note.md' = exact path. Deny wins.
 # Writes are opt-in: for example write: ['Inbox/'].
 version: 1
-read: ['*']
+read: ["*"]
 write: []
 deny: []
 deny_write_names: [AGENTS.md, CLAUDE.md, _AI_INSTRUCTIONS.md]
@@ -12,3 +12,5 @@ approval_mode: chat
 auto_create_directories: []
 grant_ttl_hours: 24
 approval_ttl_minutes: 15
+# token: HTTPS writes also need the obsidian.write scope. policy: this file decides.
+write_access: token

@@ -32,7 +32,17 @@ export const GRAPH_VIEW_HTML = `<!DOCTYPE html>
   button { font: inherit; padding: 4px 10px; margin-right: 6px; border-radius: 6px; cursor: pointer;
     border: 1px solid var(--border); background: var(--bg); color: var(--fg); }
   button:focus-visible { outline: 2px solid var(--center); outline-offset: 1px; }
-  #status { position: absolute; top: 8px; left: 12px; color: var(--muted); }
+  #status { position: absolute; top: 44px; left: 12px; color: var(--muted); }
+  #search { position: absolute; top: 8px; left: 12px; width: min(320px, calc(100% - 200px)); z-index: 2; }
+  #q { box-sizing: border-box; width: 100%; font: inherit; padding: 5px 9px; border-radius: 6px;
+    border: 1px solid var(--border); background: var(--bg); color: var(--fg); }
+  #q:focus-visible { outline: 2px solid var(--center); outline-offset: 1px; }
+  #hits { list-style: none; margin: 4px 0 0; padding: 4px; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; max-height: 260px; overflow: auto; }
+  #hits:empty { display: none; }
+  #hits button { display: block; width: 100%; margin: 0; text-align: left; border: 0; background: none; }
+  #hits button:hover { background: var(--bg); }
+  #hits .dir { color: var(--muted); font-size: 11px; }
   #legend { position: absolute; top: 8px; right: 12px; color: var(--muted); display: flex; gap: 10px; }
   #legend span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%;
     margin-right: 4px; background: var(--c); vertical-align: -1px; }
@@ -41,6 +51,10 @@ export const GRAPH_VIEW_HTML = `<!DOCTYPE html>
 <body>
 <div id="wrap">
   <svg id="graph" role="img" aria-label="Graph of linked notes"><g id="view"><g id="edges"></g><g id="nodes"></g></g></svg>
+  <form id="search" role="search">
+    <input id="q" type="search" placeholder="Find a note…" aria-label="Find a note" autocomplete="off">
+    <ul id="hits" aria-label="Matching notes"></ul>
+  </form>
   <div id="status" role="status">Waiting for graph data…</div>
   <div id="legend" aria-hidden="true">
     <span style="--c: var(--center)">note</span><span style="--c: var(--d1)">1 hop</span>
@@ -208,6 +222,61 @@ export const GRAPH_VIEW_HTML = `<!DOCTYPE html>
       const data = result && (result.structuredContent || JSON.parse(result.content[0].text));
       load(data, false);
     } catch (e) { status.textContent = "Could not load links: " + e.message; }
+  });
+
+  const q = document.getElementById("q"), hits = document.getElementById("hits");
+  let searchTimer = 0, searchRun = 0;
+  async function search() {
+    const query = q.value.trim(), run = ++searchRun;
+    if (query.length < 2) { hits.replaceChildren(); return; }
+    const tool = (name, args) => request("tools/call", { name, arguments: args })
+      .then((r) => r && (r.structuredContent || JSON.parse(r.content[0].text)));
+    const [byName, byWords] = await Promise.allSettled([
+      tool("resolve_note_tool", { name: query }),
+      tool("find_notes_tool", { query, mode: "keyword", limit: 8 }),
+    ]);
+    if (run !== searchRun) return;
+    if (byName.status === "rejected" && byWords.status === "rejected") {
+      status.textContent = "Search failed: " + byName.reason.message; return;
+    }
+    const n = byName.status === "fulfilled" ? byName.value : {};
+    const w = byWords.status === "fulfilled" ? byWords.value : {};
+    const found = [...new Set([n.path, ...(n.other_matches || []), ...(n.suggestions || []),
+      ...((w.results || []).map((r) => r.path))].filter(Boolean))].slice(0, 8);
+    hits.replaceChildren(...(found.length ? found.map(hit) : [empty()]));
+  }
+  function hit(name) {
+    const li = document.createElement("li"), b = document.createElement("button"), dir = document.createElement("div");
+    b.type = "button"; b.textContent = label(name);
+    dir.className = "dir"; dir.textContent = name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : "";
+    b.append(dir); b.addEventListener("click", () => center(name)); li.append(b);
+    return li;
+  }
+  function empty() { const li = document.createElement("li"); li.className = "dir"; li.textContent = "No matching notes"; return li; }
+  async function center(name) {
+    hits.replaceChildren(); q.value = "";
+    status.textContent = "Loading graph around " + label(name) + "…";
+    try {
+      const result = await request("tools/call", { name: "show_graph_tool", arguments: { path: name } });
+      const data = result && (result.structuredContent || JSON.parse(result.content[0].text));
+      load(data, true); select(name);
+    } catch (e) { status.textContent = "Could not load graph: " + e.message; }
+  }
+  q.addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(search, 250); });
+  q.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") { q.value = ""; hits.replaceChildren(); }
+    if (ev.key === "ArrowDown") { const first = hits.querySelector("button"); if (first) { ev.preventDefault(); first.focus(); } }
+  });
+  hits.addEventListener("keydown", (ev) => {
+    const items = [...hits.querySelectorAll("button")], i = items.indexOf(document.activeElement);
+    if (ev.key === "ArrowDown" && i < items.length - 1) { ev.preventDefault(); items[i + 1].focus(); }
+    if (ev.key === "ArrowUp") { ev.preventDefault(); (i > 0 ? items[i - 1] : q).focus(); }
+    if (ev.key === "Escape") { hits.replaceChildren(); q.focus(); }
+  });
+  document.getElementById("search").addEventListener("submit", (ev) => {
+    ev.preventDefault(); clearTimeout(searchTimer);
+    const first = hits.querySelector("button");
+    first ? first.click() : search();
   });
 
   let drag = null;

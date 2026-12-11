@@ -91,6 +91,14 @@ const schema = z
             model: z.string().min(1).max(300).optional(),
             threads: z.number().int().min(1).max(256).optional(),
             idle_stop_minutes: z.number().int().min(1).max(1440).optional(),
+            copy_index_from: z
+              .string()
+              .max(1000)
+              .refine(
+                path.isAbsolute,
+                "copy_index_from must be an absolute path",
+              )
+              .optional(),
           })
           .strict()
           .optional(),

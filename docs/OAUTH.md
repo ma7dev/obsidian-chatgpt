@@ -9,15 +9,15 @@ external database and an external backup of the issuer. [Keycloak production gui
 
 ## Configure the vault service
 
-| Variable | Value |
-| --- | --- |
-| `OAUTH_ISSUER` | Exact HTTPS issuer from Keycloak discovery |
-| `OAUTH_JWKS_URL` | HTTPS `jwks_uri` from the same issuer |
-| `OAUTH_RESOURCE` | Exact public MCP URL, for example `https://mcp.example.com/obsidian` |
-| `OAUTH_OWNER_SUBJECT` | Stable Keycloak `sub` of the authorized owner |
-| `OAUTH_CLIENT_IDS` | Comma-separated registered client IDs allowed on this vault |
-| `TLS_CERT_FILE` | PEM certificate and intermediate chain |
-| `TLS_KEY_FILE` | PEM private key, readable by the service account |
+| Variable              | Value                                                                |
+| --------------------- | -------------------------------------------------------------------- |
+| `OAUTH_ISSUER`        | Exact HTTPS issuer from Keycloak discovery                           |
+| `OAUTH_JWKS_URL`      | HTTPS `jwks_uri` from the same issuer                                |
+| `OAUTH_RESOURCE`      | Exact public MCP URL, for example `https://mcp.example.com/obsidian` |
+| `OAUTH_OWNER_SUBJECT` | Stable Keycloak `sub` of the authorized owner                        |
+| `OAUTH_CLIENT_IDS`    | Comma-separated registered client IDs allowed on this vault          |
+| `TLS_CERT_FILE`       | PEM certificate and intermediate chain                               |
+| `TLS_KEY_FILE`        | PEM private key, readable by the service account                     |
 
 Keycloak must issue a signed JWT access token with the exact public URL in its
 audience, the owner's subject, and the registered client in `azp` or
@@ -50,9 +50,9 @@ works from any app, create one more Keycloak client just for this page:
    service. With Compose, save it as `secrets/tls/approval-client-secret`
    and set `OAUTH_APPROVAL_CLIENT_SECRET_FILE=/tls/approval-client-secret`.
 
-| Variable | Value |
-| --- | --- |
-| `OAUTH_APPROVAL_CLIENT_ID` | The confirmation client ID |
+| Variable                            | Value                                  |
+| ----------------------------------- | -------------------------------------- |
+| `OAUTH_APPROVAL_CLIENT_ID`          | The confirmation client ID             |
 | `OAUTH_APPROVAL_CLIENT_SECRET_FILE` | Path to the file that holds its secret |
 
 The page always asks the owner to sign in again. It accepts only
@@ -79,12 +79,12 @@ Block public access to the origin listener. Browser requests with an
 Start the tunnel with `docker compose --profile tunnel up -d`. In the
 Cloudflare dashboard, open your tunnel and add a public hostname:
 
-| Field | Value |
-| --- | --- |
-| Hostname | `mcp.example.com` |
-| Path | `^/(obsidian(/.*)?\|\.well-known/oauth-protected-resource/obsidian)$` |
-| Service | `HTTPS` to `vault:18741` |
-| TLS → Origin Server Name | `mcp.example.com` |
+| Field                    | Value                                                                 |
+| ------------------------ | --------------------------------------------------------------------- |
+| Hostname                 | `mcp.example.com`                                                     |
+| Path                     | `^/(obsidian(/.*)?\|\.well-known/oauth-protected-resource/obsidian)$` |
+| Service                  | `HTTPS` to `vault:18741`                                              |
+| TLS → Origin Server Name | `mcp.example.com`                                                     |
 
 Keep **No TLS Verify** off. The origin certificate must match the origin
 server name. For a locally managed tunnel, the same rule is:

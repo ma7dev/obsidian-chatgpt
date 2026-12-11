@@ -112,6 +112,35 @@ test("HTTPS MCP requires modern framing and an OAuth token for this vault", asyn
   );
   assert.equal((await call(rw, "capture_note_tool", note)).isError, undefined);
 
+  const basePolicy =
+    'version: 1\nread: ["*"]\nwrite: ["*"]\ndeny: ["protected/"]\ndeny_write_names: ["AGENTS.md"]\n';
+  await writeFile(policy, basePolicy + "write_access: policy\n");
+  const byPolicy = { ...note, request_id: "policy-decides" };
+  assert.equal(
+    (await call(ro, "capture_note_tool", byPolicy)).isError,
+    undefined,
+  );
+  assert.equal(
+    (
+      await call(ro, "capture_note_tool", {
+        ...byPolicy,
+        request_id: "policy-denied",
+        directory: "protected",
+      })
+    ).isError,
+    true,
+  );
+  await writeFile(
+    policy,
+    basePolicy.replace('write: ["*"]', "write: []") + "write_access: policy\n",
+  );
+  const noWrites = await call(ro, "capture_note_tool", {
+    ...note,
+    request_id: "policy-read-only",
+  });
+  assert.equal(noWrites.isError, true);
+  await writeFile(policy, basePolicy);
+
   await new Promise((resolve) => setTimeout(resolve, 100));
   const raw = stderr();
   for (const secret of ["Synthetic note", "Example.md", "protected", "test"])
@@ -140,6 +169,9 @@ test("HTTPS MCP requires modern framing and an OAuth token for this vault", asyn
       ["capture_note_tool", "error"],
       ["capture_note_tool", "error"],
       ["capture_note_tool", "ok"],
+      ["capture_note_tool", "ok"],
+      ["capture_note_tool", "error"],
+      ["capture_note_tool", "error"],
     ],
   );
   assert.ok(
